@@ -33,15 +33,17 @@ async function routeReview(req,svc){
    const cat=query.category;if(!["site","service"].includes(cat))return fail(400,"Catégorie invalide.");
    const offset=offsetValue(query.offset);
    const rows=await svc.store.publicList(cat,now,offset);
-   return out(200,{reviews:rows.slice(0,20),next:rows.length>20?offset+20:null});
+   const summary=await svc.store.publicSummary(cat,now);
+   return out(200,{reviews:rows.slice(0,20),summary,next:rows.length>20&&offset<2000?offset+20:null,limited:rows.length>20&&offset>=2000});
  }
  if(path.startsWith("/api/avis/admin/")){
    if(!await svc.authorized(authorization))return fail(401,"Accès administrateur refusé.");
+   if(path==="/api/avis/admin/summary"&&method==="GET")return out(200,{groups:await svc.store.adminSummary(now)});
    if(path==="/api/avis/admin/list"&&method==="GET"){
      const status=query.status||"pending";if(!["pending","published","rejected"].includes(status))return fail(400,"Statut invalide.");
      const offset=offsetValue(query.offset);
      const rows=await svc.store.adminList(status,now,offset);
-     return out(200,{reviews:rows.slice(0,20),next:rows.length>20?offset+20:null});
+     return out(200,{reviews:rows.slice(0,20),next:rows.length>20&&offset<2000?offset+20:null,limited:rows.length>20&&offset>=2000});
    }
    if(path==="/api/avis/admin/moderate"&&method==="POST"){
      const data=await req.read();
@@ -80,6 +82,8 @@ function createStore(db){
  const changed=async(p)=>{const r=await p.run();if(!r.success)throw Error("D1 write failed");return r.meta.changes===1};
  const list=async(p)=>{const r=await p.all();if(!r.success)throw Error("D1 read failed");return r.results};
  return {
+   publicSummary:(cat,now)=>q("SELECT COUNT(*) AS count,AVG(rating) AS average FROM reviews WHERE status='published' AND category=? AND expires_at>?",cat,now).first(),
+   adminSummary:now=>list(q("SELECT category,status,COUNT(*) AS count,AVG(CASE WHEN status='published' THEN rating END) AS average FROM reviews WHERE expires_at>? GROUP BY category,status",now)),
    publicList:(cat,now,offset)=>list(q("SELECT id,category,rating,nickname,comment,experience_date,published_at FROM reviews WHERE status='published' AND category=? AND expires_at>? ORDER BY published_at DESC,id DESC LIMIT 21 OFFSET ?",cat,now,offset)),
    adminList:(status,now,offset)=>list(q("SELECT id,category,rating,nickname,comment,experience_date,created_at,published_at,status,reason FROM reviews WHERE status=? AND expires_at>? ORDER BY created_at ASC,id ASC LIMIT 21 OFFSET ?",status,now,offset)),
    insert:r=>changed(q("INSERT OR IGNORE INTO reviews(id,receipt_hash,content_hash,category,rating,nickname,comment,experience_date,created_at,expires_at,status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending' WHERE (SELECT COUNT(*) FROM reviews WHERE status='pending' AND expires_at>? AND created_at>?)<500",r.id,r.receiptHash,r.contentHash,r.category,r.rating,r.nickname,r.comment,r.experienceDate,r.createdAt,r.expiresAt,r.createdAt,r.createdAt-30*86400)),
