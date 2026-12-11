@@ -1,5 +1,5 @@
 # atelier-services
-Service professionnel sur demande
+Services professionnels sur demande
 
 **Adresse professionnelle retenue :** https://services.atelierdedemain.fr
 
