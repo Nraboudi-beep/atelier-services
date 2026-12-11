@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://atelier-services.raboudi.workers.dev/sitemap.xml
