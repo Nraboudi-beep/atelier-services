@@ -24,12 +24,14 @@
   },
   "vars": {
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGrTCKyUFJ4wF1RY",
-    "REVIEWS_ENABLED": "false"
+    "REVIEWS_ENABLED": "false",
+    "SUPPORT_ENABLED": "true"
   },
   "previews": {
     "vars": {
       "TURNSTILE_SITE_KEY": "",
-      "REVIEWS_ENABLED": "false"
+      "REVIEWS_ENABLED": "false",
+      "SUPPORT_ENABLED": "false"
     },
     "d1_databases": []
   }
