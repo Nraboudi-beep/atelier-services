@@ -1,0 +1,151 @@
+// API d'avis. Aucun secret ni donnée client dans ce fichier.
+const reasons={
+  "spam": "Spam, publicité ou dépôt automatisé",
+  "duplicate": "Doublon d’un avis déjà déposé",
+  "inauthentic": "Indices sérieux d’une expérience inventée ou d’une usurpation",
+  "privacy": "Données personnelles ou informations confidentielles",
+  "abuse": "Injure, menace, contenu illicite ou discriminatoire",
+  "offtopic": "Contenu sans rapport avec le site ou la prestation évaluée",
+  "deadline": "Délai de modération dépassé"
+};
+function validateReview(data,now){
+ if(!data||typeof data!=="object"||data.consent!==true)return null;
+ const {category,rating,experienceDate,token}=data;
+ if(!["site","service"].includes(category)||!Number.isInteger(rating)||rating<1||rating>5||typeof experienceDate!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(experienceDate)||typeof token!=="string"||token.length<1||token.length>2048)return null;
+ const day=Date.parse(experienceDate+"T00:00:00Z");
+ if(!Number.isFinite(day)||new Date(day).toISOString().slice(0,10)!==experienceDate||day>now*1000||day<now*1000-366*86400000)return null;
+ if(typeof data.comment!=="string"||typeof data.nickname!=="string")return null;
+ const nickname=data.nickname.trim()||"Anonyme",comment=data.comment.trim();
+ if(nickname.length>40||comment.length<3||comment.length>1000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(nickname+comment))return null;
+ return {category,rating,experienceDate,token,nickname,comment};
+}
+function receiptValid(s){return typeof s==="string"&&/^[a-f0-9]{64}$/.test(s)}
+function offsetValue(s){return typeof s==="string"&&/^\d{1,4}$/.test(s)?Math.min(2000,Number(s)):0}
+async function routeReview(req,svc){
+ const out=(status,body)=>({status,body});
+ const {path,method,query,origin,expectedOrigin,authorization}=req;
+ const fail=(status,error)=>out(status,{error});
+ if(!svc.ready)return fail(503,"Espace d’avis indisponible. Le contact privé reste possible.");
+ if(method==="POST"&&origin!==expectedOrigin)return fail(403,"Origine refusée.");
+ const now=svc.now();
+ if(path==="/api/avis/config"&&method==="GET")return out(200,{sitekey:svc.sitekey});
+ if(path==="/api/avis/public"&&method==="GET"){
+   const cat=query.category;if(!["site","service"].includes(cat))return fail(400,"Catégorie invalide.");
+   const offset=offsetValue(query.offset);
+   const rows=await svc.store.publicList(cat,now,offset);
+   return out(200,{reviews:rows.slice(0,20),next:rows.length>20?offset+20:null});
+ }
+ if(path.startsWith("/api/avis/admin/")){
+   if(!await svc.authorized(authorization))return fail(401,"Accès administrateur refusé.");
+   if(path==="/api/avis/admin/list"&&method==="GET"){
+     const status=query.status||"pending";if(!["pending","published","rejected"].includes(status))return fail(400,"Statut invalide.");
+     const offset=offsetValue(query.offset);
+     const rows=await svc.store.adminList(status,now,offset);
+     return out(200,{reviews:rows.slice(0,20),next:rows.length>20?offset+20:null});
+   }
+   if(path==="/api/avis/admin/moderate"&&method==="POST"){
+     const data=await req.read();
+     if(!data||typeof data.id!=="string"||!/^[a-f0-9]{32}$/.test(data.id)||!["publish","reject"].includes(data.action))return fail(400,"Décision invalide.");
+     if(data.action==="reject"&&(!Object.hasOwn(svc.reasons,data.reason)||data.reason==="deadline"))return fail(400,"Motif de refus obligatoire.");
+     const changed=await svc.store.moderate(data.id,data.action,data.action==="reject"?data.reason:null,now);
+     return changed?out(200,{saved:true}):fail(409,"Cet avis n’est plus modifiable dans cet état.");
+   }
+   return fail(404,"Route inconnue.");
+ }
+ if(path==="/api/avis/submit"&&method==="POST"){
+   const review=validateReview(await req.read(),now);
+   if(!review)return fail(400,"Vérifiez la note, la date, le commentaire et votre accord.");
+   if(!await svc.verify(review.token,req.ip))return fail(403,"Vérification anti-robot refusée. Réessayez.");
+   if(!req.ip||!await svc.allowSubmission(req.ip,now))return fail(429,"Limite de dépôts atteinte. Réessayez plus tard.");
+   const receipt=svc.random(32),id=svc.random(16);
+   const contentHash=await svc.hash(JSON.stringify([review.category,review.rating,review.experienceDate,review.nickname,review.comment]));
+   const inserted=await svc.store.insert({id,receiptHash:await svc.hash(receipt),contentHash,category:review.category,rating:review.rating,nickname:review.nickname,comment:review.comment,experienceDate:review.experienceDate,createdAt:now,expiresAt:now+365*86400});
+   return inserted?out(201,{status:"pending",receipt}):fail(409,"Avis identique déjà déposé ou file de modération pleine.");
+ }
+ if((path==="/api/avis/status"||path==="/api/avis/withdraw")&&method==="POST"){
+   const data=await req.read();if(!receiptValid(data?.receipt))return fail(400,"Code de suivi invalide.");
+   const hash=await svc.hash(data.receipt);
+   if(path.endsWith("/withdraw")){
+     return await svc.store.withdraw(hash,now)?out(200,{withdrawn:true}):fail(404,"Avis introuvable ou expiré.");
+   }
+   const row=await svc.store.status(hash,now);
+   if(!row)return fail(404,"Avis introuvable ou expiré.");
+   if(row.status==="pending"&&row.created_at<=now-30*86400)return out(200,{status:"rejected",reason:svc.reasons.deadline});
+   return out(200,{status:row.status,reason:row.reason?svc.reasons[row.reason]||"Contactez-nous pour le motif.":null});
+ }
+ return fail(404,"Route inconnue.");
+}
+function createStore(db){
+ const q=(sql,...args)=>db.prepare(sql).bind(...args);
+ const changed=async(p)=>{const r=await p.run();if(!r.success)throw Error("D1 write failed");return r.meta.changes===1};
+ const list=async(p)=>{const r=await p.all();if(!r.success)throw Error("D1 read failed");return r.results};
+ return {
+   publicList:(cat,now,offset)=>list(q("SELECT id,category,rating,nickname,comment,experience_date,published_at FROM reviews WHERE status='published' AND category=? AND expires_at>? ORDER BY published_at DESC,id DESC LIMIT 21 OFFSET ?",cat,now,offset)),
+   adminList:(status,now,offset)=>list(q("SELECT id,category,rating,nickname,comment,experience_date,created_at,published_at,status,reason FROM reviews WHERE status=? AND expires_at>? ORDER BY created_at ASC,id ASC LIMIT 21 OFFSET ?",status,now,offset)),
+   insert:r=>changed(q("INSERT OR IGNORE INTO reviews(id,receipt_hash,content_hash,category,rating,nickname,comment,experience_date,created_at,expires_at,status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending' WHERE (SELECT COUNT(*) FROM reviews WHERE status='pending' AND expires_at>? AND created_at>?)<500",r.id,r.receiptHash,r.contentHash,r.category,r.rating,r.nickname,r.comment,r.experienceDate,r.createdAt,r.expiresAt,r.createdAt,r.createdAt-30*86400)),
+   moderate:(id,action,reason,now)=>action==="publish"?changed(q("UPDATE reviews SET status='published',published_at=?,reason=NULL WHERE id=? AND status='pending' AND expires_at>? AND created_at>?",now,id,now,now-30*86400)):changed(q("UPDATE reviews SET status='rejected',reason=? WHERE id=? AND status IN ('pending','published') AND expires_at>?",reason,id,now)),
+   status:(hash,now)=>q("SELECT status,reason,created_at FROM reviews WHERE receipt_hash=? AND expires_at>?",hash,now).first(),
+   withdraw:(hash,now)=>changed(q("DELETE FROM reviews WHERE receipt_hash=? AND expires_at>?",hash,now)),
+   limit:(bucket,expires)=>changed(q("INSERT INTO review_limits(bucket,hits,expires_at) VALUES (?,1,?) ON CONFLICT(bucket) DO UPDATE SET hits=hits+1 WHERE hits<3",bucket,expires)),
+   cleanup:async now=>{
+     const results=await db.batch([
+       q("DELETE FROM reviews WHERE expires_at<=?",now),
+       q("UPDATE reviews SET status='rejected',reason='deadline' WHERE status='pending' AND created_at<=?",now-30*86400),
+       q("DELETE FROM review_limits WHERE expires_at<=?",now)
+     ]);
+     if(results.some(r=>!r.success))throw Error("Cleanup failed");
+   }
+ };
+}
+
+const HOST="atelier-services.raboudi.workers.dev";
+const encoder=new TextEncoder();
+const hex=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
+const hash=async value=>hex(await crypto.subtle.digest("SHA-256",encoder.encode(value)));
+const random=n=>hex(crypto.getRandomValues(new Uint8Array(n)));
+async function secretEquals(a,b){
+ if(typeof a!=="string"||typeof b!=="string"||a.length>256)return false;
+ const x=await hash(a),y=await hash(b);let diff=0;for(let i=0;i<x.length;i++)diff|=x.charCodeAt(i)^y.charCodeAt(i);return diff===0;
+}
+async function readJson(request){
+ if(!/^application\/json(?:;|$)/i.test(request.headers.get("content-type")||""))return null;
+ if(Number(request.headers.get("content-length")||0)>8192||!request.body)return null;
+ const reader=request.body.getReader(),chunks=[];let size=0;
+ try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>8192){await reader.cancel();return null;}chunks.push(value);}
+ const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.byteLength;}return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));}catch{return null;}
+}
+function response(status,body){
+ return new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex","Referrer-Policy":"no-referrer"}});
+}
+const ready=env=>!!env.REVIEWS_DB&&typeof env.REVIEWS_ADMIN_TOKEN==="string"&&env.REVIEWS_ADMIN_TOKEN.length>=32&&typeof env.TURNSTILE_SECRET==="string"&&env.TURNSTILE_SECRET.length>0&&typeof env.TURNSTILE_SITE_KEY==="string"&&env.TURNSTILE_SITE_KEY.length>0;
+export {validateReview,routeReview,createStore};
+export default {
+ async fetch(request,env){
+   const url=new URL(request.url);
+   if(!url.pathname.startsWith("/api/avis/"))return env.ASSETS.fetch(request);
+   if(url.hostname!==HOST)return response(404,{error:"Route indisponible sur ce domaine."});
+   try{
+     if(!ready(env))return response(503,{error:"Espace d’avis indisponible."});
+     const store=createStore(env.REVIEWS_DB);
+     const result=await routeReview({
+       path:url.pathname,method:request.method,query:Object.fromEntries(url.searchParams),origin:request.headers.get("Origin"),expectedOrigin:url.origin,authorization:request.headers.get("Authorization"),ip:request.headers.get("CF-Connecting-IP"),read:()=>readJson(request)
+     },{
+       ready:true,sitekey:env.TURNSTILE_SITE_KEY,now:()=>Math.floor(Date.now()/1000),random,hash,store,reasons,
+       authorized:async authorization=>typeof authorization==="string"&&authorization.startsWith("Bearer ")&&await secretEquals(authorization.slice(7),env.REVIEWS_ADMIN_TOKEN),
+       verify:async(token,ip)=>{
+         const body={secret:env.TURNSTILE_SECRET,response:token};if(ip)body.remoteip=ip;
+         const r=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(8000)});
+         if(!r.ok)return false;const v=await r.json();return v.success===true&&v.hostname===HOST&&v.action==="a2d_review";
+       },
+       allowSubmission:async(ip,now)=>{
+         const hour=Math.floor(now/3600);
+         const key=await crypto.subtle.importKey("raw",encoder.encode(env.REVIEWS_ADMIN_TOKEN),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+         const bucket=hex(await crypto.subtle.sign("HMAC",key,encoder.encode("reviews-rate:"+hour+":"+ip)));
+         return store.limit(bucket,(hour+2)*3600);
+       }
+     });
+     return response(result.status,result.body);
+   }catch{return response(503,{error:"Service temporairement indisponible. Réessayez ou contactez-nous en privé."});}
+ },
+ async scheduled(_event,env){if(ready(env))await createStore(env.REVIEWS_DB).cleanup(Math.floor(Date.now()/1000));}
+};
