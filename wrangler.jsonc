@@ -21,5 +21,8 @@
     "crons": [
       "17 3 * * *"
     ]
+  },
+  "vars": {
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGrTCKyUFJ4wF1RY"
   }
 }
