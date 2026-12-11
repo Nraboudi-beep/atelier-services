@@ -3,6 +3,23 @@
   "compatibility_date": "2026-12-11",
   "workers_dev": true,
   "assets": {
-    "directory": "./public"
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/avis/*"
+    ]
+  },
+  "main": "reviews/worker.mjs",
+  "d1_databases": [
+    {
+      "binding": "REVIEWS_DB",
+      "database_name": "atelier-services-avis",
+      "database_id": "18ed303a-0db3-4c77-88d4-70f9f08784af"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "17 3 * * *"
+    ]
   }
 }
