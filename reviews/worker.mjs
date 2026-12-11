@@ -125,6 +125,20 @@ export default {
    if(!url.pathname.startsWith("/api/avis/"))return env.ASSETS.fetch(request);
    if(url.hostname!==HOST)return response(404,{error:"Route indisponible sur ce domaine."});
    try{
+     // Diagnostic privé en lecture seule, y compris quand les avis sont fermés.
+     if(url.pathname==="/api/avis/admin/health"&&request.method==="GET"){
+       const auth=request.headers.get("Authorization");
+       if(typeof env.REVIEWS_ADMIN_TOKEN!=="string"||env.REVIEWS_ADMIN_TOKEN.length<32||!auth?.startsWith("Bearer ")||!await secretEquals(auth.slice(7),env.REVIEWS_ADMIN_TOKEN))return response(401,{error:"Accès administrateur refusé."});
+       if(!env.REVIEWS_DB)return response(503,{error:"Base D1 indisponible."});
+       const results=await env.REVIEWS_DB.batch([
+         env.REVIEWS_DB.prepare("PRAGMA table_info(reviews)"),
+         env.REVIEWS_DB.prepare("PRAGMA table_info(review_limits)")
+       ]);
+       const fields=[["id","receipt_hash","content_hash","category","rating","nickname","comment","experience_date","created_at","published_at","expires_at","status","reason"],["bucket","hits","expires_at"]];
+       const schema=fields.every((required,i)=>results[i]?.success===true&&required.every(name=>results[i].results.some(row=>row.name===name)));
+       if(!schema)return response(503,{error:"Structure D1 incomplète."});
+       return response(200,{database:true,schema:true,turnstileSecretConfigured:typeof env.TURNSTILE_SECRET==="string"&&env.TURNSTILE_SECRET.length>0,turnstileSiteKeyConfigured:typeof env.TURNSTILE_SITE_KEY==="string"&&env.TURNSTILE_SITE_KEY.length>0,enabled:ready(env)});
+     }
      if(!ready(env))return response(503,{error:"Espace d’avis indisponible."});
      const store=createStore(env.REVIEWS_DB);
      const result=await routeReview({
