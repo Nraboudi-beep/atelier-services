@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; img-src 'self'; object-src 'none'">
+<title>Modération des avis — L’Atelier de Demain</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#152338;font:16px/1.5 system-ui,sans-serif}header{background:#101c2e;color:white;padding:22px max(16px,calc((100vw - 1060px)/2))}header p{margin:0;color:#e9a1ad;font-size:.8rem;letter-spacing:.1em;font-weight:700}header h1{font-size:clamp(1.3rem,4vw,2rem);margin:.3em 0}main{max-width:1092px;margin:auto;padding:20px 16px 70px}section{background:white;border:1px solid #d5dee8;border-radius:18px;padding:clamp(15px,3vw,26px);margin-bottom:20px}h2,h3{line-height:1.3;margin:0 0 12px}p{margin:8px 0}small,.muted{color:#536277}label{display:block;font-weight:650;margin:10px 0 5px}input,select,button{font:inherit;border:1px solid #aebdcb;border-radius:10px;padding:11px 13px;background:white;color:#152338;max-width:100%}input,select{width:100%}button{cursor:pointer;font-weight:700;min-height:44px}button.primary{background:#b7253b;color:white;border-color:#b7253b}button:disabled{opacity:.55;cursor:not-allowed}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #c52543;outline-offset:3px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.actions button{flex:0 1 auto}.login{max-width:620px;margin-inline:auto}.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}.tile{background:#f3f5f8;padding:12px;border-radius:12px;min-width:0;overflow-wrap:anywhere}.tile strong{display:block;font-size:1.6rem}.tile small{display:block}.category{border-top:1px solid #d5dee8;padding-top:12px}.review{border:1px solid #d5dee8;border-radius:14px;padding:16px;margin:12px 0;overflow-wrap:anywhere}.review .comment{white-space:pre-wrap}.stars{color:#875900;font-weight:750}.notice{border-left:4px solid #b7253b;background:#fff2f4;padding:12px;border-radius:8px}.status{white-space:pre-wrap;overflow-wrap:anywhere}a{color:inherit;text-underline-offset:3px}[hidden]{display:none!important}@media(max-width:520px){.tiles{grid-template-columns:1fr}.actions button{flex:1 1 100%}}
+</style>
+<script src="/admin-avis.js" defer></script>
+</head>
+<body>
+<header><p>L’ATELIER DE DEMAIN</p><h1>Administration des avis</h1><a href="/">Retour au site public</a></header>
+<main>
+<noscript><p class="notice">JavaScript est nécessaire. Aucun accès aux données sans authentification.</p></noscript>
+<section id="login-panel" class="login" aria-labelledby="login-title">
+<h2 id="login-title">Connexion administrateur</h2>
+<p>Utilisez votre clé personnelle REVIEWS_ADMIN_TOKEN enregistrée dans Cloudflare. Elle est conservée uniquement en mémoire pendant la session.</p>
+<form id="login-form" method="post" autocomplete="off">
+<label for="admin-key">Clé d’accès</label><input id="admin-key" type="password" maxlength="256" minlength="32" autocomplete="current-password" required>
+<button id="login-button" class="primary" type="submit" disabled>Se connecter</button>
+</form>
+<p id="login-status" class="status" role="status"></p>
+</section>
+<div id="dashboard" hidden>
+<section><h2>État du système</h2><p id="health-status" class="status" role="status"></p>
+<div class="actions"><button id="health-button" type="button">Vérifier la connexion</button><button id="logout" type="button">Se déconnecter</button></div>
+<p class="muted">Déconnexion automatique après 10 minutes sans activité. Aucun secret affiché dans les résultats.</p></section>
+<div id="moderation" hidden>
+<section><h2>Statistiques des avis</h2><div id="statistics"></div><p class="muted">Moyennes calculées uniquement sur les avis publiés et non expirés. Pas de mélange entre le site et les prestations.</p></section>
+<section><h2>Modération</h2><p class="notice">Les avis positifs et négatifs sont traités de la même façon. Ne refusez un avis que pour un motif légitime. Aucune note ne justifie à elle seule un refus.</p>
+<label for="status-filter">Afficher les avis</label><select id="status-filter"><option value="pending">En attente</option><option value="published">Publiés</option><option value="rejected">Refusés</option></select>
+<button id="refresh" type="button">Actualiser</button>
+<p id="list-status" class="status" role="status"></p><div id="review-list"></div><button id="load-more" type="button" hidden>Afficher la suite</button></section>
+</div>
+</div>
+</main>
+</body></html>
