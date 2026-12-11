@@ -26,3 +26,11 @@ CREATE TABLE IF NOT EXISTS review_limits (
   expires_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS review_limits_expiry ON review_limits(expires_at);
+
+-- Soutiens du concept, indépendants des avis et des notes.
+CREATE TABLE IF NOT EXISTS support_likes (
+  support_hash TEXT PRIMARY KEY NOT NULL CHECK(length(support_hash)=64),
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL CHECK(expires_at>created_at)
+);
+CREATE INDEX IF NOT EXISTS support_likes_expiry ON support_likes(expires_at);
