@@ -117,7 +117,7 @@ async function readJson(request){
 function response(status,body){
  return new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex","Referrer-Policy":"no-referrer"}});
 }
-const ready=env=>!!env.REVIEWS_DB&&typeof env.REVIEWS_ADMIN_TOKEN==="string"&&env.REVIEWS_ADMIN_TOKEN.length>=32&&typeof env.TURNSTILE_SECRET==="string"&&env.TURNSTILE_SECRET.length>0&&typeof env.TURNSTILE_SITE_KEY==="string"&&env.TURNSTILE_SITE_KEY.length>0;
+const ready=env=>env.REVIEWS_ENABLED==="true"&&!!env.REVIEWS_DB&&typeof env.REVIEWS_ADMIN_TOKEN==="string"&&env.REVIEWS_ADMIN_TOKEN.length>=32&&typeof env.TURNSTILE_SECRET==="string"&&env.TURNSTILE_SECRET.length>0&&typeof env.TURNSTILE_SITE_KEY==="string"&&env.TURNSTILE_SITE_KEY.length>0;
 export {validateReview,routeReview,createStore};
 export default {
  async fetch(request,env){
