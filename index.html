@@ -183,7 +183,15 @@
 .a2d-support-privacy{font-size:.8rem;color:#526174;text-align:left;overflow-wrap:anywhere}.a2d-support-privacy summary{cursor:pointer}.a2d-support-privacy p{margin-top:8px}
 @media(max-width:680px){.a2d-support-card{grid-template-columns:minmax(0,1fr)}.a2d-support-copy{text-align:center}.a2d-support-actions{width:100%}}
 @media(prefers-reduced-motion:reduce){.a2d-support-like{transition:none}}
-</style></head>
+</style><style>
+/* Un seul assistant flottant : bouton replié ou panneau ouvert, jamais les deux. */
+.a2d-help-widget{position:fixed;z-index:25;left:16px;bottom:max(16px,env(safe-area-inset-bottom));width:max-content;max-width:calc(100% - 88px)}
+.a2d-help-widget[hidden],.a2d-help-widget [hidden]{display:none!important}
+.a2d-help-widget .a2d-help-toggle{position:relative;inset:auto;max-width:100%}
+.a2d-help-widget .a2d-toast{position:relative;inset:auto;width:min(350px,calc(100vw - 88px));max-width:100%;max-height:calc(100dvh - 40px);overflow:auto;overscroll-behavior:contain}
+@media(max-width:680px){.a2d-help-widget{left:12px;bottom:max(14px,env(safe-area-inset-bottom))}}
+</style>
+</head>
 <body>
   <!-- Pictogrammes SVG autonomes : aucune police, image ou librairie externe. -->
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false">
@@ -446,11 +454,15 @@ function arrowButton(cls,label,fn){return decorateAction(btn(cls,'',fn),label)}
 const serviceIcons=['i-phone','i-pc','i-web','i-app','i-tool'];
 function choice(label,i,fn){const b=arrowButton('a2d-option',label,fn);if(step===0){const ic=el('span','a2d-option-icon');ic.append(pictogram(serviceIcons[i]));b.prepend(ic)}return b}
 const dialog=el('dialog','a2d-dialog a2d-interactive');dialog.setAttribute('aria-labelledby','a2d-dialog-title');dialog.innerHTML='<div class="a2d-dialog-head"><div><strong>L’Atelier de Demain</strong><small>Votre guide de services</small></div><button type="button" class="a2d-close" aria-label="Fermer">×</button></div><div class="a2d-dialog-body"></div>';document.body.append(dialog);
-const body=$('.a2d-dialog-body',dialog);$('.a2d-close',dialog).onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});dialog.addEventListener('close',()=>{document.body.style.overflow='';if(returnFocus&&returnFocus.isConnected)returnFocus.focus({preventScroll:true})});
-const help=btn('a2d-help-toggle','',()=>openGuide(-1));help.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16v12H9l-5 4z"/><path d="M8 9h8M8 13h5"/></svg> Besoin d’aide ?';document.body.append(help);
-const toast=el('aside','a2d-toast a2d-interactive');toast.hidden=true;toast.setAttribute('aria-label','Aide à la recherche');toast.innerHTML='<h3>On vous aide dans votre recherche ?</h3><p>Quelques choix suffisent pour trouver la prestation adaptée à votre appareil ou à votre projet.</p>';const dismiss=btn('a2d-close','×',()=>hideToast(true));dismiss.setAttribute('aria-label','Ignorer cette suggestion');toast.append(dismiss,arrowButton('button primary','Trouver mon service',()=>openGuide(-1)));document.body.append(toast);
-function hideToast(remember){toast.hidden=true;if(remember){touched=true;try{sessionStorage.setItem('a2d-guide-seen','1')}catch{}}}
-function openGuide(c){stopVoice();returnFocus=toast.contains(document.activeElement)?help:document.activeElement;hideToast(true);category=c;issue=-1;step=c<0?0:1;render();if(!dialog.open){dialog.showModal();document.body.style.overflow='hidden'}focusTitle()}
+const body=$('.a2d-dialog-body',dialog);$('.a2d-close',dialog).onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
+const helpWidget=el('div','a2d-help-widget');helpWidget.id='a2d-help-widget';
+const help=btn('a2d-help-toggle','',()=>setHelpExpanded(true,true,true));help.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16v12H9l-5 4z"/><path d="M8 9h8M8 13h5"/></svg> Besoin d’aide ?';help.setAttribute('aria-controls','a2d-help-panel');
+const toast=el('aside','a2d-toast a2d-interactive');toast.id='a2d-help-panel';toast.setAttribute('aria-labelledby','a2d-help-title');toast.innerHTML='<h3 id="a2d-help-title">On vous aide dans votre recherche ?</h3><p>Quelques choix suffisent pour trouver la prestation adaptée à votre appareil ou à votre projet.</p>';const dismiss=btn('a2d-close','×',()=>setHelpExpanded(false,true,true));dismiss.setAttribute('aria-label','Replier l’aide');toast.append(dismiss,arrowButton('button primary','Trouver mon service',()=>openGuide(-1)));
+helpWidget.append(help,toast);setHelpExpanded(false);document.body.append(helpWidget);
+function setHelpExpanded(expanded,remember=false,focus=false){if(remember){touched=true;try{sessionStorage.setItem('a2d-guide-seen','1')}catch{}}expanded=!!expanded&&!dialog.open;help.hidden=expanded;toast.hidden=!expanded;help.setAttribute('aria-expanded',String(expanded));if(focus&&!helpWidget.hidden)(expanded?dismiss:help).focus({preventScroll:true})}
+helpWidget.addEventListener('keydown',e=>{if(e.key==='Escape'&&!toast.hidden){e.preventDefault();e.stopPropagation();setHelpExpanded(false,true,true)}});
+dialog.addEventListener('close',()=>{document.body.style.overflow='';helpWidget.hidden=false;setHelpExpanded(false);if(returnFocus&&returnFocus.isConnected)returnFocus.focus({preventScroll:true})});
+function openGuide(c){stopVoice();if(!dialog.open)returnFocus=helpWidget.contains(document.activeElement)?help:document.activeElement;setHelpExpanded(false,true);category=c;issue=-1;step=c<0?0:1;render();if(!dialog.open){dialog.showModal();document.body.style.overflow='hidden'}helpWidget.hidden=true;focusTitle()}
 function focusTitle(){const t=$('#a2d-dialog-title',body);t.tabIndex=-1;t.focus({preventScroll:true});dialog.scrollTop=0}
 function go(n){step=n;render();focusTitle()}
 function render(){body.classList.remove('a2d-step-in');body.replaceChildren();void body.offsetWidth;body.classList.add('a2d-step-in');const progress=el('div','a2d-progress');progress.setAttribute('aria-hidden','true');const bar=el('span');bar.style.width=(step+1)*100/3+'%';progress.append(bar);body.append(progress,el('div','eyebrow','Étape '+(step+1)+' sur 3'));let title=el('h2','',step===0?'Comment pouvons-nous vous aider ?':step===1?services[category].name:'Voici notre proposition');title.id='a2d-dialog-title';body.append(title);
@@ -472,7 +484,7 @@ syncPause();function move(delta,manual){stopVoice();slide=(slide+delta+4)%4;if(m
 if('IntersectionObserver'in window){new IntersectionObserver(es=>{visible=es[0].isIntersecting},{threshold:.1}).observe(spot);if(!reduced.matches){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('a2d-reveal');io.unobserve(e.target)}}),{threshold:.12});$$('.service,.audience,.step,.coverage-inner').forEach(n=>io.observe(n))}}
 setInterval(()=>{if(!paused&&visible&&!document.hidden&&!dialog.open&&!spot.matches(':hover')&&!spot.contains(document.activeElement))move(1,false)},4800);reduced.addEventListener?.('change',e=>{if(e.matches){paused=true;syncPause()}});
 $$('.service-grid .service').forEach((card,i)=>card.append(arrowButton('a2d-card-action','Découvrir les solutions',()=>openGuide(i))));
-setTimeout(()=>{let seen=false;try{seen=sessionStorage.getItem('a2d-guide-seen')==='1'}catch{}if(!seen&&!touched&&!dialog.open&&!document.hidden){toast.hidden=false;try{sessionStorage.setItem('a2d-guide-seen','1')}catch{}}},8000);
+setTimeout(()=>{let seen=false;try{seen=sessionStorage.getItem('a2d-guide-seen')==='1'}catch{}if(!seen&&!touched&&!dialog.open&&!document.hidden&&!helpWidget.contains(document.activeElement)){setHelpExpanded(true,true)}},8000);
 })();
 </script>
 
