@@ -184,24 +184,20 @@
 @media(max-width:680px){.a2d-support-card{grid-template-columns:minmax(0,1fr)}.a2d-support-copy{text-align:center}.a2d-support-actions{width:100%}}
 @media(prefers-reduced-motion:reduce){.a2d-support-like{transition:none}}
 </style><style>
-/* Un seul assistant flottant : bouton replié ou panneau ouvert, jamais les deux. */
-.a2d-help-widget{position:fixed;z-index:25;left:16px;bottom:max(16px,env(safe-area-inset-bottom));width:max-content;max-width:calc(100% - 88px)}
-.a2d-help-widget[hidden],.a2d-help-widget [hidden]{display:none!important}
-.a2d-help-widget .a2d-help-toggle{position:relative;inset:auto;max-width:100%}
-.a2d-help-widget .a2d-toast{position:relative;inset:auto;width:min(350px,calc(100vw - 88px));max-width:100%;max-height:calc(100dvh - 40px);overflow:auto;overscroll-behavior:contain}
-@media(max-width:680px){.a2d-help-widget{left:12px;bottom:max(14px,env(safe-area-inset-bottom))}}
+/* Le bouton flottant ouvre directement le guide. */
+.a2d-help-toggle[hidden]{display:none!important}
 </style>
 <style>
-/* Carrousel manuel, tactile et utilisable au clavier via les flèches. */
-.a2d-spot{touch-action:pan-y pinch-zoom}
-.a2d-spot-feature{transition:transform .18s ease-out}
-.a2d-spot-feature.a2d-dragging{transition:none}
+/* Défilement horizontal natif, sans intercepter les gestes de la page ou du guide. */
+.a2d-spot{touch-action:auto;min-width:0}
+.a2d-spot-track{display:flex;width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y pinch-zoom;scroll-behavior:auto;-webkit-overflow-scrolling:touch}
+.a2d-spot-track::-webkit-scrollbar{display:none}
+.a2d-spot-track>.a2d-spot-feature{box-sizing:border-box;flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;transform:none;transition:none}
+.a2d-spot-track:focus-visible{outline:2px solid #ffa3af;outline-offset:3px;border-radius:8px}
 .a2d-spot-controls{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center}
 .a2d-spot-controls .a2d-learn{grid-column:auto;width:100%;margin:0;min-height:44px;min-width:0}
 .a2d-spot-controls .a2d-round{width:44px;height:44px;min-height:44px}
 @media(max-width:680px){.a2d-spot-controls{grid-template-columns:44px minmax(0,1fr) 44px}.a2d-spot-controls .a2d-learn{font-size:.87rem;gap:5px}}
-@keyframes a2d-slide-in{from{opacity:0;transform:translateX(var(--a2d-slide-from,20px))}to{opacity:1;transform:translateX(0)}}
-@media(prefers-reduced-motion:reduce){.a2d-spot-feature{transition:none}}
 </style>
 </head>
 <body>
@@ -453,7 +449,7 @@ const services=[
 ];
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 if(!window.HTMLDialogElement||!HTMLDialogElement.prototype.showModal||!$('.hero-visual'))return;
-const reduced=matchMedia('(prefers-reduced-motion: reduce)');let slide=0,category=-1,issue=-1,step=0,returnFocus=null,touched=false;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');let slide=0,category=-1,issue=-1,step=0,returnFocus=null;
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n};
 const btn=(cls,txt,fn)=>{const b=el('button',cls,txt);b.type='button';b.addEventListener('click',fn);return b};
 
@@ -466,15 +462,10 @@ function arrowButton(cls,label,fn){return decorateAction(btn(cls,'',fn),label)}
 const serviceIcons=['i-phone','i-pc','i-web','i-app','i-tool'];
 function choice(label,i,fn){const b=arrowButton('a2d-option',label,fn);if(step===0){const ic=el('span','a2d-option-icon');ic.append(pictogram(serviceIcons[i]));b.prepend(ic)}return b}
 const dialog=el('dialog','a2d-dialog a2d-interactive');dialog.setAttribute('aria-labelledby','a2d-dialog-title');dialog.innerHTML='<div class="a2d-dialog-head"><div><strong>L’Atelier de Demain</strong><small>Votre guide de services</small></div><button type="button" class="a2d-close" aria-label="Fermer">×</button></div><div class="a2d-dialog-body"></div>';document.body.append(dialog);
-const body=$('.a2d-dialog-body',dialog);$('.a2d-close',dialog).onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
-const helpWidget=el('div','a2d-help-widget');helpWidget.id='a2d-help-widget';
-const help=btn('a2d-help-toggle','',()=>setHelpExpanded(true,true,true));help.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16v12H9l-5 4z"/><path d="M8 9h8M8 13h5"/></svg> Besoin d’aide ?';help.setAttribute('aria-controls','a2d-help-panel');
-const toast=el('aside','a2d-toast a2d-interactive');toast.id='a2d-help-panel';toast.setAttribute('aria-labelledby','a2d-help-title');toast.innerHTML='<h3 id="a2d-help-title">On vous aide dans votre recherche ?</h3><p>Quelques choix suffisent pour trouver la prestation adaptée à votre appareil ou à votre projet.</p>';const dismiss=btn('a2d-close','×',()=>setHelpExpanded(false,true,true));dismiss.setAttribute('aria-label','Replier l’aide');toast.append(dismiss,arrowButton('button primary','Trouver mon service',()=>openGuide(-1)));
-helpWidget.append(help,toast);setHelpExpanded(false);document.body.append(helpWidget);
-function setHelpExpanded(expanded,remember=false,focus=false){if(remember){touched=true;try{sessionStorage.setItem('a2d-guide-seen','1')}catch{}}expanded=!!expanded&&!dialog.open;help.hidden=expanded;toast.hidden=!expanded;help.setAttribute('aria-expanded',String(expanded));if(focus&&!helpWidget.hidden)(expanded?dismiss:help).focus({preventScroll:true})}
-helpWidget.addEventListener('keydown',e=>{if(e.key==='Escape'&&!toast.hidden){e.preventDefault();e.stopPropagation();setHelpExpanded(false,true,true)}});
-dialog.addEventListener('close',()=>{document.body.style.overflow='';helpWidget.hidden=false;setHelpExpanded(false);if(returnFocus&&returnFocus.isConnected)returnFocus.focus({preventScroll:true})});
-function openGuide(c){if(!dialog.open)returnFocus=helpWidget.contains(document.activeElement)?help:document.activeElement;setHelpExpanded(false,true);category=c;issue=-1;step=c<0?0:1;render();if(!dialog.open){dialog.showModal();document.body.style.overflow='hidden'}helpWidget.hidden=true;focusTitle()}
+const body=$('.a2d-dialog-body',dialog);dialog.id='a2d-service-guide';$('.a2d-close',dialog).onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
+const help=btn('a2d-help-toggle','',()=>openGuide(-1));help.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16v12H9l-5 4z"/><path d="M8 9h8M8 13h5"/></svg> Besoin d’aide ?';help.setAttribute('aria-controls',dialog.id);help.setAttribute('aria-haspopup','dialog');help.setAttribute('aria-expanded','false');document.body.append(help);
+dialog.addEventListener('close',()=>{document.body.style.overflow='';help.hidden=false;help.setAttribute('aria-expanded','false');if(returnFocus&&returnFocus.isConnected)returnFocus.focus({preventScroll:true})});
+function openGuide(c){if(!dialog.open)returnFocus=document.activeElement;category=c;issue=-1;step=c<0?0:1;render();if(!dialog.open){dialog.showModal();document.body.style.overflow='hidden'}help.hidden=true;help.setAttribute('aria-expanded','true');focusTitle()}
 function focusTitle(){const t=$('#a2d-dialog-title',body);t.tabIndex=-1;t.focus({preventScroll:true});dialog.scrollTop=0}
 function go(n){step=n;render();focusTitle()}
 function render(){body.classList.remove('a2d-step-in');body.replaceChildren();void body.offsetWidth;body.classList.add('a2d-step-in');const progress=el('div','a2d-progress');progress.setAttribute('aria-hidden','true');const bar=el('span');bar.style.width=(step+1)*100/3+'%';progress.append(bar);body.append(progress,el('div','eyebrow','Étape '+(step+1)+' sur 3'));let title=el('h2','',step===0?'Comment pouvons-nous vous aider ?':step===1?services[category].name:'Voici notre proposition');title.id='a2d-dialog-title';body.append(title);
@@ -485,25 +476,27 @@ function render(){body.classList.remove('a2d-step-in');body.replaceChildren();vo
 }
 const opener=arrowButton('a2d-open','On vous aide dans votre recherche ?',()=>openGuide(-1));$('.a2d-arrow-text',opener).append(el('small','','Trouvez la prestation adaptée en quelques choix.'));$('.hero .actions').after(opener);$$('.hero .actions .button').forEach(a=>decorateAction(a,a.textContent.trim()));
 const visual=$('.hero-visual'),tiles=$$('.tile',visual);tiles.forEach((tile,i)=>{tile.classList.add('a2d-tile');tile.tabIndex=0;tile.setAttribute('role','button');tile.setAttribute('aria-label','Découvrir '+services[i].name);tile.addEventListener('click',()=>openGuide(i));tile.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openGuide(i)}})});
-const spot=el('div','a2d-spot a2d-interactive');spot.setAttribute('aria-label','Présentation de nos services');spot.innerHTML='<div class="a2d-spot-top"><div class="a2d-spot-label">En ce moment · Nos services</div><span class="a2d-count" aria-live="polite"></span></div><div class="a2d-spot-feature"><span class="a2d-spot-icon"></span><div class="a2d-spot-copy"><small></small><h3></h3><p></p></div></div><div class="a2d-spot-controls"></div><div class="a2d-dots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>';$('.hero h1').after(spot);
-const controls=$('.a2d-spot-controls',spot),count=$('.a2d-count',spot),copy=$('.a2d-spot-copy',spot);
-function direction(label,delta){const b=btn('a2d-round','',()=>move(delta));b.setAttribute('aria-label',label);const icon=arrowIcon();icon.style.transform=delta<0?'rotate(180deg)':'';b.append(icon);return b}
+const spot=el('div','a2d-spot a2d-interactive');spot.setAttribute('aria-label','Présentation de nos services');spot.innerHTML='<div class="a2d-spot-top"><div class="a2d-spot-label">En ce moment · Nos services</div><span class="a2d-count" aria-live="polite"></span></div><div class="a2d-spot-track" tabindex="0" role="region" aria-label="Carrousel des services, glissez ou utilisez les flèches"></div><div class="a2d-spot-controls"></div><div class="a2d-dots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>';$('.hero h1').after(spot);
+const controls=$('.a2d-spot-controls',spot),count=$('.a2d-count',spot),track=$('.a2d-spot-track',spot);
 const heroCopy=[['Écran, batterie, charge, démarrage : parlons de votre panne.'],['PC, Mac, réseau ou imprimante : retrouvons vos outils.'],['Site vitrine, boutique ou plateforme : développons votre présence.'],['De votre idée aux tests : concevons votre application.']];
-controls.append(direction('Service précédent',-1),arrowButton('a2d-learn','Découvrir ce service',()=>openGuide(slide)),direction('Service suivant',1));
-function move(delta){slide=(slide+delta+4)%4;const service=services[slide];copy.classList.remove('a2d-slide-in');copy.style.setProperty('--a2d-slide-from',delta<0?'-20px':'20px');$('small',copy).textContent=service.name;$('h3',copy).textContent=service.headline;$('p',copy).textContent=heroCopy[slide][0];$('.a2d-spot-icon',spot).replaceChildren(pictogram(serviceIcons[slide]));tiles.forEach((t,i)=>t.classList.toggle('active',i===slide));$$('.a2d-dots span',spot).forEach((d,i)=>d.classList.toggle('active',i===slide));count.textContent=(slide+1)+' / 4';void copy.offsetWidth;if(delta!==0&&!reduced.matches)copy.classList.add('a2d-slide-in')}
-function attachSwipe(area,feature,advance){
- let gesture=null,blockedUntil=0;
- function clear(){gesture=null;feature.style.transform='';feature.classList.remove('a2d-dragging')}
- area.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!e.isPrimary||e.target.closest('button,a,input,select,textarea'))return;clear();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,axis:null}});
- area.addEventListener('pointermove',e=>{if(!gesture||gesture.id!==e.pointerId)return;const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;if(!gesture.axis&&Math.max(Math.abs(dx),Math.abs(dy))>=10)gesture.axis=Math.abs(dx)>Math.abs(dy)*1.25?'x':'y';if(gesture.axis==='y'){clear();return}if(gesture.axis==='x'){feature.classList.add('a2d-dragging');feature.style.transform='translateX('+Math.max(-90,Math.min(90,dx*.55))+'px)';if(area.setPointerCapture)try{area.setPointerCapture(e.pointerId)}catch{}}});
- area.addEventListener('pointerup',e=>{if(!gesture||gesture.id!==e.pointerId)return;const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y,swipe=gesture.axis!=='y'&&Math.abs(dx)>=45&&Math.abs(dx)>Math.abs(dy)*1.35;clear();if(swipe){blockedUntil=Date.now()+350;advance(dx<0?1:-1)}});
- for(const name of ['pointercancel','lostpointercapture'])area.addEventListener(name,e=>{if(gesture&&gesture.id===e.pointerId)clear()});
- area.addEventListener('click',e=>{if(Date.now()<blockedUntil){e.preventDefault();e.stopImmediatePropagation()}},true);
+services.slice(0,4).forEach((service,i)=>{const feature=el('div','a2d-spot-feature'),icon=el('span','a2d-spot-icon'),copy=el('div','a2d-spot-copy');feature.setAttribute('role','group');feature.setAttribute('aria-label',(i+1)+' sur 4');icon.append(pictogram(serviceIcons[i]));copy.append(el('small','',service.name),el('h3','',service.headline),el('p','',heroCopy[i][0]));feature.append(icon,copy);track.append(feature)});
+function mountNativeCarousel(track,update,reduced){
+ const total=track.children.length;
+ const nearest=()=>Math.max(0,Math.min(total-1,Math.round(track.scrollLeft/Math.max(1,track.clientWidth))));
+ let active=-1;
+ function sync(){const n=nearest();if(n!==active){active=n;update(n)}}
+ function move(delta){const from=nearest(),to=(from+delta+total)%total;track.scrollTo({left:to*track.clientWidth,behavior:reduced.matches||Math.abs(to-from)>1?'auto':'smooth'})}
+ track.addEventListener('scroll',sync,{passive:true});
+ track.addEventListener('keydown',e=>{if(e.target!==track)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(e.key==='ArrowLeft'?-1:1)}});
+ if(typeof ResizeObserver==='function'){const resize=new ResizeObserver(()=>{if(active>=0){track.scrollTo({left:active*track.clientWidth,behavior:'auto'});sync()}});resize.observe(track)}
+ sync();return {move,current:nearest};
 }
-attachSwipe(spot,$('.a2d-spot-feature',spot),move);move(0);
+const carousel=mountNativeCarousel(track,i=>{slide=i;tiles.forEach((t,n)=>t.classList.toggle('active',n===i));$$('.a2d-dots span',spot).forEach((d,n)=>d.classList.toggle('active',n===i));count.textContent=(i+1)+' / 4'},reduced);
+function direction(label,delta){const b=btn('a2d-round','',()=>carousel.move(delta));b.setAttribute('aria-label',label);const icon=arrowIcon();icon.style.transform=delta<0?'rotate(180deg)':'';b.append(icon);return b}
+controls.append(direction('Service précédent',-1),arrowButton('a2d-learn','Découvrir ce service',()=>openGuide(carousel.current())),direction('Service suivant',1));
 if('IntersectionObserver'in window){if(!reduced.matches){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('a2d-reveal');io.unobserve(e.target)}}),{threshold:.12});$$('.service,.audience,.step,.coverage-inner').forEach(n=>io.observe(n))}}
 $$('.service-grid .service').forEach((card,i)=>card.append(arrowButton('a2d-card-action','Découvrir les solutions',()=>openGuide(i))));
-setTimeout(()=>{let seen=false;try{seen=sessionStorage.getItem('a2d-guide-seen')==='1'}catch{}if(!seen&&!touched&&!dialog.open&&!document.hidden&&!helpWidget.contains(document.activeElement)){setHelpExpanded(true,true)}},8000);
+// Le guide flottant est ouvert uniquement sur demande du visiteur.
 })();
 </script>
 
