@@ -135,10 +135,10 @@ function response(status,body){
  return new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex","Referrer-Policy":"no-referrer"}});
 }
 const ready=env=>env.REVIEWS_ENABLED==="true"&&!!env.REVIEWS_DB&&typeof env.REVIEWS_ADMIN_TOKEN==="string"&&env.REVIEWS_ADMIN_TOKEN.length>=32&&typeof env.TURNSTILE_SECRET==="string"&&env.TURNSTILE_SECRET.length>0&&typeof env.TURNSTILE_SITE_KEY==="string"&&env.TURNSTILE_SITE_KEY.length>0;
-async function verifyTurnstile(env,token,ip){
+async function verifyTurnstile(env,token,ip,action="a2d_review"){
  const body={secret:env.TURNSTILE_SECRET,response:token};if(ip)body.remoteip=ip;
  const r=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(8000)});
- if(!r.ok)return false;const v=await r.json();return v.success===true&&v.hostname===HOST&&v.action==="a2d_review";
+ if(!r.ok)return false;const v=await r.json();return v.success===true&&v.hostname===HOST&&v.action===action;
 }
 // Diagnostic prive : toutes les ecritures sont atomiques. Aucun avis de test ne survit.
 async function qualifyDatabase(db,now,randomValue,hashValue){
@@ -185,6 +185,39 @@ async function qualifyDatabase(db,now,randomValue,hashValue){
  };
  return checks;
 }
+
+// Soutiens indépendants : aucun témoignage, aucune note, aucun identifiant nominatif.
+async function supportRoute(req,svc){
+ const out=(status,body)=>({status,body});
+ if(!svc.ready)return out(503,{error:"Soutiens temporairement indisponibles."});
+ const count=async()=>Number(await svc.store.count(svc.now));
+ if(req.method==="GET"&&req.path==="count")return out(200,{count:await count(),sitekey:svc.sitekey});
+ if(req.method!=="POST"||!["status","add","remove"].includes(req.path))return out(404,{error:"Route inconnue."});
+ if(req.origin!==req.expectedOrigin)return out(403,{error:"Origine refusée."});
+ const data=await req.read();
+ if(typeof data?.receipt!=="string"||! /^[a-f0-9]{64}$/.test(data.receipt))return out(400,{error:"Identifiant de soutien invalide."});
+ const digest=await svc.hash("support:"+data.receipt);
+ const present=await svc.store.exists(digest,svc.now);
+ if(req.path==="status")return out(200,{liked:present,count:await count()});
+ if(req.path==="remove"){await svc.store.remove(digest);return out(200,{liked:false,count:await count()});}
+ if(present)return out(200,{liked:true,count:await count()});
+ if(typeof data.token!=="string"||!data.token||data.token.length>2048||!await svc.verify(data.token))return out(403,{error:"Vérification anti-robot refusée."});
+ if(!req.ip||!await svc.allow(req.ip))return out(429,{error:"Limite temporaire atteinte. Réessayez plus tard."});
+ await svc.store.add(digest,svc.now);
+ return out(200,{liked:await svc.store.exists(digest,svc.now),count:await count()});
+}
+function supportStore(db){
+ const q=(sql,...args)=>db.prepare(sql).bind(...args);
+ const run=async p=>{const r=await p.run();if(!r.success)throw Error("Support D1 failed");};
+ return {
+ count:async now=>(await q("SELECT COUNT(*) AS count FROM support_likes WHERE expires_at>?",now).first()).count,
+ exists:async(h,now)=>!!await q("SELECT support_hash FROM support_likes WHERE support_hash=? AND expires_at>?",h,now).first(),
+ add:(h,now)=>run(q("INSERT INTO support_likes(support_hash,created_at,expires_at) VALUES (?,?,?) ON CONFLICT(support_hash) DO UPDATE SET created_at=excluded.created_at,expires_at=excluded.expires_at WHERE support_likes.expires_at<=excluded.created_at",h,now,now+365*86400)),
+ remove:h=>run(q("DELETE FROM support_likes WHERE support_hash=?",h)),
+ cleanup:now=>run(q("DELETE FROM support_likes WHERE expires_at<=?",now))
+ };
+}
+const supportReady=env=>env.SUPPORT_ENABLED==="true"&&!!env.REVIEWS_DB&&typeof env.REVIEWS_ADMIN_TOKEN==="string"&&env.REVIEWS_ADMIN_TOKEN.length>=32&&!!env.TURNSTILE_SECRET&&!!env.TURNSTILE_SITE_KEY;
 export {validateReview,routeReview,createStore};
 export default {
  async fetch(request,env){
@@ -192,6 +225,18 @@ export default {
    if(!url.pathname.startsWith("/api/avis/"))return env.ASSETS.fetch(request);
    if(url.hostname!==HOST)return response(404,{error:"Route indisponible sur ce domaine."});
    try{
+     if(url.pathname.startsWith("/api/avis/support/")){
+       const now=Math.floor(Date.now()/1000),ip=request.headers.get("CF-Connecting-IP");
+       const result=await supportRoute({method:request.method,path:url.pathname.slice("/api/avis/support/".length),origin:request.headers.get("Origin"),expectedOrigin:url.origin,ip,read:()=>readJson(request)},{
+         ready:supportReady(env),now,sitekey:env.TURNSTILE_SITE_KEY,store:env.REVIEWS_DB?supportStore(env.REVIEWS_DB):null,hash,
+         verify:token=>verifyTurnstile(env,token,ip,"a2d_support"),
+         allow:async address=>{
+           const hour=Math.floor(now/3600),key=await crypto.subtle.importKey("raw",encoder.encode(env.REVIEWS_ADMIN_TOKEN),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+           const bucket=hex(await crypto.subtle.sign("HMAC",key,encoder.encode("support-rate:"+hour+":"+address)));
+           return createStore(env.REVIEWS_DB).limit(bucket,(hour+2)*3600);
+         }
+       });return response(result.status,result.body);
+     }
      // Diagnostic privé en lecture seule, y compris quand les avis sont fermés.
      if(url.pathname==="/api/avis/admin/health"&&request.method==="GET"){
        const auth=request.headers.get("Authorization");
@@ -235,5 +280,5 @@ export default {
      return response(result.status,result.body);
    }catch{return response(503,{error:"Service temporairement indisponible. Réessayez ou contactez-nous en privé."});}
  },
- async scheduled(_event,env){if(ready(env))await createStore(env.REVIEWS_DB).cleanup(Math.floor(Date.now()/1000));}
+ async scheduled(_event,env){const now=Math.floor(Date.now()/1000);if(ready(env))await createStore(env.REVIEWS_DB).cleanup(now);if(supportReady(env)){await supportStore(env.REVIEWS_DB).cleanup(now);const r=await env.REVIEWS_DB.prepare("DELETE FROM review_limits WHERE expires_at<=?").bind(now).run();if(!r.success)throw Error("Limit cleanup failed");}}
 };
