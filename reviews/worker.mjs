@@ -33,15 +33,17 @@ async function routeReview(req,svc){
    const cat=query.category;if(!["site","service"].includes(cat))return fail(400,"Catégorie invalide.");
    const offset=offsetValue(query.offset);
    const rows=await svc.store.publicList(cat,now,offset);
-   return out(200,{reviews:rows.slice(0,20),next:rows.length>20?offset+20:null});
+   const summary=await svc.store.publicSummary(cat,now);
+   return out(200,{reviews:rows.slice(0,20),summary,next:rows.length>20&&offset<2000?offset+20:null,limited:rows.length>20&&offset>=2000});
  }
  if(path.startsWith("/api/avis/admin/")){
    if(!await svc.authorized(authorization))return fail(401,"Accès administrateur refusé.");
+   if(path==="/api/avis/admin/summary"&&method==="GET")return out(200,{groups:await svc.store.adminSummary(now)});
    if(path==="/api/avis/admin/list"&&method==="GET"){
      const status=query.status||"pending";if(!["pending","published","rejected"].includes(status))return fail(400,"Statut invalide.");
      const offset=offsetValue(query.offset);
      const rows=await svc.store.adminList(status,now,offset);
-     return out(200,{reviews:rows.slice(0,20),next:rows.length>20?offset+20:null});
+     return out(200,{reviews:rows.slice(0,20),next:rows.length>20&&offset<2000?offset+20:null,limited:rows.length>20&&offset>=2000});
    }
    if(path==="/api/avis/admin/moderate"&&method==="POST"){
      const data=await req.read();
@@ -80,6 +82,8 @@ function createStore(db){
  const changed=async(p)=>{const r=await p.run();if(!r.success)throw Error("D1 write failed");return r.meta.changes===1};
  const list=async(p)=>{const r=await p.all();if(!r.success)throw Error("D1 read failed");return r.results};
  return {
+   publicSummary:(cat,now)=>q("SELECT COUNT(*) AS count,AVG(rating) AS average FROM reviews WHERE status='published' AND category=? AND expires_at>?",cat,now).first(),
+   adminSummary:now=>list(q("SELECT category,status,COUNT(*) AS count,AVG(CASE WHEN status='published' THEN rating END) AS average FROM reviews WHERE expires_at>? GROUP BY category,status",now)),
    publicList:(cat,now,offset)=>list(q("SELECT id,category,rating,nickname,comment,experience_date,published_at FROM reviews WHERE status='published' AND category=? AND expires_at>? ORDER BY published_at DESC,id DESC LIMIT 21 OFFSET ?",cat,now,offset)),
    adminList:(status,now,offset)=>list(q("SELECT id,category,rating,nickname,comment,experience_date,created_at,published_at,status,reason FROM reviews WHERE status=? AND expires_at>? ORDER BY created_at ASC,id ASC LIMIT 21 OFFSET ?",status,now,offset)),
    insert:r=>changed(q("INSERT OR IGNORE INTO reviews(id,receipt_hash,content_hash,category,rating,nickname,comment,experience_date,created_at,expires_at,status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending' WHERE (SELECT COUNT(*) FROM reviews WHERE status='pending' AND expires_at>? AND created_at>?)<500",r.id,r.receiptHash,r.contentHash,r.category,r.rating,r.nickname,r.comment,r.experienceDate,r.createdAt,r.expiresAt,r.createdAt,r.createdAt-30*86400)),
@@ -125,6 +129,20 @@ export default {
    if(!url.pathname.startsWith("/api/avis/"))return env.ASSETS.fetch(request);
    if(url.hostname!==HOST)return response(404,{error:"Route indisponible sur ce domaine."});
    try{
+     // Diagnostic privé en lecture seule, y compris quand les avis sont fermés.
+     if(url.pathname==="/api/avis/admin/health"&&request.method==="GET"){
+       const auth=request.headers.get("Authorization");
+       if(typeof env.REVIEWS_ADMIN_TOKEN!=="string"||env.REVIEWS_ADMIN_TOKEN.length<32||!auth?.startsWith("Bearer ")||!await secretEquals(auth.slice(7),env.REVIEWS_ADMIN_TOKEN))return response(401,{error:"Accès administrateur refusé."});
+       if(!env.REVIEWS_DB)return response(503,{error:"Base D1 indisponible."});
+       const results=await env.REVIEWS_DB.batch([
+         env.REVIEWS_DB.prepare("PRAGMA table_info(reviews)"),
+         env.REVIEWS_DB.prepare("PRAGMA table_info(review_limits)")
+       ]);
+       const fields=[["id","receipt_hash","content_hash","category","rating","nickname","comment","experience_date","created_at","published_at","expires_at","status","reason"],["bucket","hits","expires_at"]];
+       const schema=fields.every((required,i)=>results[i]?.success===true&&required.every(name=>results[i].results.some(row=>row.name===name)));
+       if(!schema)return response(503,{error:"Structure D1 incomplète."});
+       return response(200,{database:true,schema:true,turnstileSecretConfigured:typeof env.TURNSTILE_SECRET==="string"&&env.TURNSTILE_SECRET.length>0,turnstileSiteKeyConfigured:typeof env.TURNSTILE_SITE_KEY==="string"&&env.TURNSTILE_SITE_KEY.length>0,enabled:ready(env)});
+     }
      if(!ready(env))return response(503,{error:"Espace d’avis indisponible."});
      const store=createStore(env.REVIEWS_DB);
      const result=await routeReview({
