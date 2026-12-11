@@ -78,7 +78,11 @@
         }
       }
     ]
-  }
+  },
+  "sameAs": [
+    "https://www.tiktok.com/@atelier.de.demain",
+    "https://www.linkedin.com/company/147100610/"
+  ]
 }
   </script>
   <style>
@@ -100,6 +104,67 @@
   @media(max-width:680px){.a2d-spot-controls{display:grid;grid-template-columns:34px 34px minmax(0,1fr) minmax(0,1fr);gap:7px;align-items:center}.a2d-spot-controls .a2d-learn{grid-column:1/-1;width:100%;margin-right:0;min-height:44px;font-size:.95rem;text-align:left}.a2d-spot-controls .a2d-voice{justify-content:center}.a2d-spot-controls button:not(.a2d-learn):not(.a2d-round){padding-inline:6px;min-height:34px}.a2d-spot-copy{min-height:110px}}
   @media(max-width:350px){.a2d-spot-copy{min-height:128px}.a2d-spot-controls .a2d-learn{font-size:.87rem}}
   @media(prefers-reduced-motion:reduce){.hero::before,.hero h1 span,.hero .eyebrow,.a2d-spot-copy.a2d-slide-in,.a2d-dialog-body.a2d-step-in>*,.a2d-toast:not([hidden]),.a2d-reveal{animation:none!important}.a2d-arrow-badge,.a2d-option,.a2d-dots span,.hero-visual .tile svg{transition:none!important}.a2d-arrow-button:hover .a2d-arrow-badge,.hero-visual .tile:hover svg{transform:none}}
+
+    /* Communauté, informations pratiques et retours visiteurs. */
+    .a2d-quick-nav{background:#fff;border-bottom:1px solid var(--line);padding:16px 0}
+    .a2d-quick-nav .wrap{display:flex;flex-wrap:wrap;gap:10px}
+    .a2d-quick-nav a{display:inline-flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border:1px solid #c9d4df;border-radius:12px;color:var(--ink);font-weight:750;background:var(--paper)}
+    .a2d-quick-nav svg,.a2d-feedback-actions svg{width:18px;height:18px}
+    .a2d-community{background:#f5f7fa}
+    .a2d-community-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+    .a2d-community-card{display:flex;align-items:center;gap:14px;min-width:0;min-height:120px;padding:18px;background:#fff;border:1px solid #c9d5e0;border-radius:18px;box-shadow:0 6px 20px #101c2e08}
+    .a2d-community-card[href],.a2d-original-site,.a2d-quick-nav a{transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+    .a2d-community-card[href]:hover,.a2d-original-site:hover,.a2d-quick-nav a:hover{transform:translateY(-3px);border-color:var(--red);box-shadow:0 9px 22px #101c2e12}
+    .a2d-community-icon{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:14px;background:var(--navy);color:#fff}
+    .a2d-community-icon svg{width:26px;height:26px}
+    .a2d-community-icon.facebook{background:#1763ca}.a2d-community-icon.instagram{background:linear-gradient(140deg,#7929ae,#c52d62,#b83b32)}.a2d-community-icon.tiktok{background:#101c2e}.a2d-community-icon.linkedin{background:#0866a0}.a2d-community-icon.google{background:#fff;color:#2459ba;border:1px solid #dce4ec}.a2d-community-icon.whatsapp{background:#147747}
+    .a2d-community-copy{display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}
+    .a2d-community-copy strong{font-size:1.13rem;line-height:1.3}
+    .a2d-community-copy small,.a2d-original-site small{font-size:.87rem;color:var(--muted);line-height:1.45}
+    .a2d-community-status{font-size:.79rem;font-weight:750;color:#a91e33}
+    .a2d-community-pending .a2d-community-status{color:var(--muted);font-weight:600}
+    .a2d-community-arrow{width:32px;height:32px;flex:0 0 32px;border:1px solid #e6aeb7;border-radius:50%;background:#fdeef0;color:#a91e33;display:grid;place-items:center}
+    .a2d-community-arrow svg{width:18px;height:18px}
+    .a2d-original-site{margin-top:16px;border:1px solid #c9d5e0;background:#fff;border-radius:16px;display:flex;align-items:center;gap:12px;padding:15px 18px;font-weight:700}
+    .a2d-original-site>svg{width:26px;height:26px;color:var(--red)}.a2d-original-site>span:nth-child(2){flex:1;display:grid}
+    .a2d-feedback{background:radial-gradient(ellipse at 10% 12%,#253e59 0,transparent 58%),var(--navy);color:#fff}
+    .a2d-feedback-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,5vw,65px);align-items:start}
+    .a2d-feedback-intro .eyebrow{color:#ffa3b0;margin-bottom:12px}
+    .a2d-feedback-intro p{color:#d1dfed;margin-top:16px}
+    .a2d-review-public{padding:18px;margin-top:24px;border:1px solid #718398;border-radius:16px;background:#ffffff0b}
+    .a2d-review-public h3{font-size:1.15rem}.a2d-review-public p{font-size:.91rem;margin-top:8px}
+    .a2d-feedback-panel{background:#fff;color:var(--ink);padding:clamp(18px,4vw,30px);border-radius:22px;border:1px solid #dce4ec;min-width:0;box-shadow:0 18px 45px #0003}
+    .a2d-feedback-panel>p{margin-top:8px;margin-bottom:18px}
+    .a2d-feedback-form{display:grid;gap:12px}.a2d-feedback-form[hidden],#a2d-feedback-fallback[hidden]{display:none}
+    .a2d-feedback-form>label,.a2d-rating legend{font-weight:750;color:var(--ink)}
+    .a2d-feedback-form select,.a2d-feedback-form textarea{width:100%;min-width:0;border:1px solid #aebdcb;border-radius:12px;background:#f8fafc;color:var(--ink);padding:12px;font:inherit;line-height:1.4}
+    .a2d-feedback-form textarea{resize:vertical;min-height:104px}
+    .a2d-rating{border:0;margin:0;padding:0;min-width:0}.a2d-rating legend{padding:0 0 9px}
+    .a2d-rating-options{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+    .a2d-rating-option{position:relative;cursor:pointer;min-width:0}
+    .a2d-rating-option input,.a2d-rating-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    .a2d-rating-option>span:not(.a2d-rating-sr){display:grid;place-items:center;border:1px solid #c9d5e0;border-radius:10px;background:#f8fafc;color:#526174;min-height:60px;padding:5px 1px}
+    .a2d-rating-option b{font-size:1.55rem;line-height:1.2;font-weight:500}.a2d-rating-option small{font-size:.75rem}
+    .a2d-rating-option input:checked+span{background:#fdeef0;border:2px solid #a91e33;color:#a91e33}
+    .a2d-rating-option input:focus-visible+span,.a2d-feedback-form button:focus-visible,.a2d-faq summary:focus-visible{outline:3px solid #e86878;outline-offset:3px}
+    .a2d-feedback-privacy{font-size:.8rem;line-height:1.5}
+    .a2d-feedback-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .a2d-feedback-actions .button{font:inherit;font-weight:750;cursor:pointer;min-width:0;padding:12px;gap:6px}
+    .a2d-feedback-wa{background:#147747;color:#fff}.a2d-feedback-wa:hover{background:#0e6038}
+    .a2d-feedback-state{color:var(--ink);font-size:.86rem}.a2d-feedback-state:empty{display:none}
+    #a2d-feedback-fallback a,.a2d-info-grid a{color:#a91e33;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+    .a2d-practical{background:#fff}.a2d-info-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+    .a2d-info-grid article{min-width:0;border:1px solid var(--line);border-radius:16px;background:var(--paper);padding:20px}
+    .a2d-info-grid h3{font-size:1.15rem;margin-bottom:10px}.a2d-info-grid p{overflow-wrap:anywhere;font-size:.95rem}
+    .a2d-faq-title{margin:30px 0 12px}.a2d-faq{display:grid;gap:9px}
+    .a2d-faq details{border:1px solid #c9d5e0;border-radius:13px;background:#fff;overflow:hidden}
+    .a2d-faq summary{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;font-weight:750;list-style:none}
+    .a2d-faq summary::-webkit-details-marker{display:none}.a2d-faq summary::after{content:"+";display:grid;place-items:center;background:var(--soft);border:1px solid #e6aeb7;color:#a91e33;width:30px;height:30px;flex:0 0 30px;border-radius:50%;font-size:1.3rem;line-height:1}
+    .a2d-faq details[open] summary::after{content:"−"}.a2d-faq details p{padding:0 18px 18px}
+    .a2d-footer-links{display:flex;flex-wrap:wrap;gap:12px 18px}.a2d-footer-links a{text-decoration:underline;text-underline-offset:4px}
+    @media(max-width:900px){.a2d-community-grid,.a2d-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:650px){.a2d-community-grid,.a2d-info-grid,.a2d-feedback-grid{grid-template-columns:minmax(0,1fr)}.a2d-community-card{min-height:100px;padding:14px}.a2d-feedback-actions{grid-template-columns:1fr}.a2d-quick-nav .wrap{gap:7px}.a2d-quick-nav a{flex:1 1 auto;padding:10px;font-size:.84rem}.a2d-footer-links{justify-content:center}}
+    @media(prefers-reduced-motion:reduce){.a2d-community-card,.a2d-original-site,.a2d-quick-nav a{transition:none!important;transform:none!important}}
 </style>
 </head>
 <body>
@@ -166,6 +231,8 @@
       <div class="trust-item"><svg class="trust-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-people"/></svg><div><strong>Un accompagnement adapté</strong><small>Particuliers et professionnels</small></div></div>
       <div class="trust-item"><svg class="trust-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-check"/></svg><div><strong>Des solutions sur mesure</strong><small>Selon vos besoins et votre budget</small></div></div>
     </div></div>
+
+    <nav class="a2d-quick-nav" aria-label="Informations et communauté"><div class="wrap"><a href="#reseaux">Nos réseaux <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a><a href="#avis">Votre avis <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a><a href="#infos-pratiques">Infos pratiques <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div></nav>
     <section id="services" class="section services" aria-labelledby="services-title">
       <div class="wrap">
         <div class="eyebrow">Nos prestations</div>
@@ -219,6 +286,76 @@
       <span class="coverage-icon"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-pin"/></svg></span>
       <div><div class="eyebrow">Zone d’intervention</div><h3 id="coverage-title">Nous nous déplaçons à Paris et dans toute l’Île-de-France.</h3><p>Particuliers et professionnels, bénéficiez d’une intervention à domicile, dans vos bureaux ou dans vos locaux, selon la nature de la prestation et sur rendez-vous.</p><div class="area-list"><span>Paris (75)</span><span>Seine-et-Marne (77)</span><span>Yvelines (78)</span><span>Essonne (91)</span><span>Hauts-de-Seine (92)</span><span>Seine-Saint-Denis (93)</span><span>Val-de-Marne (94)</span><span>Val-d’Oise (95)</span></div></div>
     </div></section>
+
+    <!-- Informations et communauté : liens confirmés uniquement. -->
+    <section id="reseaux" class="section a2d-community" aria-labelledby="a2d-community-title">
+      <div class="wrap">
+        <div class="eyebrow">Restons connectés</div>
+        <div class="section-intro"><h2 id="a2d-community-title">Retrouvez-nous au-delà de cette page.</h2><p>Conseils techniques, actualités et échanges professionnels : suivez L’Atelier de Demain et choisissez votre moyen de contact préféré.</p></div>
+        <div class="a2d-community-grid"><div class="a2d-community-card a2d-community-pending"><span class="a2d-community-icon facebook"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M14 21v-8h2.7l.5-3.3H14V7.6c0-1 .4-1.6 1.7-1.6H17V3.2c-.7-.1-1.5-.2-2.5-.2C11.7 3 10 4.7 10 7.5v2.2H7.2V13H10v8z"/></svg></span><span class="a2d-community-copy"><strong>Facebook</strong><small>Actualités, annonces et conseils pratiques.</small><span class="a2d-community-status">Lien direct à venir</span></span></div>
+<div class="a2d-community-card a2d-community-pending"><span class="a2d-community-icon instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01" stroke-width="3"/></svg></span><span class="a2d-community-copy"><strong>Instagram</strong><small>Nos réalisations et contenus en images.</small><span class="a2d-community-status">Lien direct à venir</span></span></div>
+<a class="a2d-community-card" href="https://www.tiktok.com/@atelier.de.demain" target="_blank" rel="noopener noreferrer"><span class="a2d-community-icon tiktok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v12a4.5 4.5 0 1 1-4.5-4.5M14 3c.4 3.5 2.5 5.5 6 6"/></svg></span><span class="a2d-community-copy"><strong>TikTok</strong><small>@atelier.de.demain</small><span class="a2d-community-status">Voir le profil</span></span><span class="a2d-community-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></a>
+<a class="a2d-community-card" href="https://www.linkedin.com/company/147100610/" target="_blank" rel="noopener noreferrer"><span class="a2d-community-icon linkedin"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="5" r="2"/><path d="M3.3 8h3.4v13H3.3zM10 8h3.3v1.7c.8-1.2 2-1.9 3.5-1.9 3 0 4.5 1.9 4.5 5.4V21h-3.5v-7.1c0-2-.7-2.9-2.1-2.9s-2.3 1-2.3 2.9V21H10z"/></svg></span><span class="a2d-community-copy"><strong>LinkedIn</strong><small>Notre réseau professionnel et nos prestations B2B.</small><span class="a2d-community-status">Voir la page</span></span><span class="a2d-community-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></a>
+<div class="a2d-community-card a2d-community-pending"><span class="a2d-community-icon google"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12h-8m8 0a8 8 0 1 1-2.3-5.7M20 12v2.2"/></svg></span><span class="a2d-community-copy"><strong>Google Maps</strong><small>Notre fiche d’établissement et les avis publics.</small><span class="a2d-community-status">Lien direct à venir</span></span></div>
+<a class="a2d-community-card" href="https://wa.me/33745456962" target="_blank" rel="noopener noreferrer"><span class="a2d-community-icon whatsapp"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-whatsapp"/></svg></span><span class="a2d-community-copy"><strong>WhatsApp</strong><small>Échanger directement sur votre besoin.</small><span class="a2d-community-status">Nous écrire</span></span><span class="a2d-community-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></a></div>
+        <a class="a2d-original-site" href="https://atelierdedemain.fr/" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg><span><strong>Notre site principal</strong><small>atelierdedemain.fr</small></span><span class="a2d-community-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></a>
+      </div>
+    </section>
+    <section id="avis" class="section a2d-feedback" aria-labelledby="a2d-feedback-title">
+      <div class="wrap a2d-feedback-grid">
+        <div class="a2d-feedback-intro">
+          <div class="eyebrow">Votre opinion compte</div>
+          <h2 id="a2d-feedback-title">Une idée pour améliorer notre atelier numérique ?</h2>
+          <p>Vous découvrez simplement le site ? Vous pouvez évaluer sa présentation, sa navigation ou son concept, même sans avoir commandé de prestation.</p>
+          <p>Vous avez bénéficié d’une intervention ? Partagez votre expérience réelle, qu’elle soit positive ou négative.</p>
+          <div class="a2d-review-public"><h3>Avis publics</h3><p>Le lien vers les avis de notre fiche Google sera ajouté dès qu’il sera disponible. Aucun score ni témoignage client n’est affiché sans avis réel.</p></div>
+        </div>
+        <div class="a2d-feedback-panel">
+          <h3>Donnez-nous votre avis</h3>
+          <p>Un retour nous aide à améliorer nos services et votre expérience.</p>
+          <form id="a2d-feedback-form" class="a2d-feedback-form" hidden>
+            <label for="a2d-feedback-topic">Que souhaitez-vous évaluer ?</label>
+            <select id="a2d-feedback-topic" name="topic" required>
+              <option value="site">Le concept et la présentation du site</option>
+              <option value="navigation">La navigation et le guide interactif</option>
+              <option value="service">Une prestation réellement effectuée</option>
+              <option value="suggestion">Une suggestion ou un problème rencontré</option>
+            </select>
+            <fieldset class="a2d-rating"><legend>Votre note sur 5</legend>
+              <div class="a2d-rating-options"><label class="a2d-rating-option"><input type="radio" name="rating" value="1" required><span><b aria-hidden="true">★</b><small>1/5</small></span><span class="a2d-rating-sr">1 sur 5</span></label><label class="a2d-rating-option"><input type="radio" name="rating" value="2" required><span><b aria-hidden="true">★</b><small>2/5</small></span><span class="a2d-rating-sr">2 sur 5</span></label><label class="a2d-rating-option"><input type="radio" name="rating" value="3" required><span><b aria-hidden="true">★</b><small>3/5</small></span><span class="a2d-rating-sr">3 sur 5</span></label><label class="a2d-rating-option"><input type="radio" name="rating" value="4" required><span><b aria-hidden="true">★</b><small>4/5</small></span><span class="a2d-rating-sr">4 sur 5</span></label><label class="a2d-rating-option"><input type="radio" name="rating" value="5" required><span><b aria-hidden="true">★</b><small>5/5</small></span><span class="a2d-rating-sr">5 sur 5</span></label></div>
+            </fieldset>
+            <label for="a2d-feedback-comment">Votre commentaire</label>
+            <textarea id="a2d-feedback-comment" name="comment" rows="4" minlength="3" maxlength="1000" required placeholder="Ce qui vous plaît, ce qui pourrait être amélioré…"></textarea>
+            <p class="a2d-feedback-privacy">N’indiquez aucun mot de passe, identifiant d’appareil ou autre donnée confidentielle. Votre retour nous est transmis en privé par le canal que vous choisissez ; il n’est pas publié automatiquement. Votre application de messagerie peut révéler votre identité.</p>
+            <div class="a2d-feedback-actions">
+              <button type="submit" class="button primary" name="channel" value="email">Préparer l’e-mail <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+              <button type="submit" class="button a2d-feedback-wa" name="channel" value="whatsapp"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-whatsapp"/></svg> WhatsApp <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+            </div>
+            <p class="a2d-feedback-state" id="a2d-feedback-state" role="status" aria-live="polite"></p>
+          </form>
+          <div id="a2d-feedback-fallback"><p>Vous pouvez transmettre votre avis directement par <a href="mailto:contact@atelierdedemain.fr?subject=Avis%20sur%20L%27Atelier%20de%20Demain">e-mail</a> ou <a href="https://wa.me/33745456962" target="_blank" rel="noopener noreferrer">WhatsApp</a>.</p></div>
+        </div>
+      </div>
+    </section>
+    <section id="infos-pratiques" class="section a2d-practical" aria-labelledby="a2d-practical-title">
+      <div class="wrap">
+        <div class="eyebrow">À votre service</div>
+        <div class="section-intro"><h2 id="a2d-practical-title">Les informations utiles avant de nous contacter.</h2><p>Un service indépendant pour vos appareils, votre informatique et vos projets numériques.</p></div>
+        <div class="a2d-info-grid">
+          <article><h3>Zone d’intervention</h3><p>Paris et Île-de-France. Interventions chez les particuliers et dans les locaux professionnels, selon le besoin et sur rendez-vous.</p></article>
+          <article><h3>Coordonnées professionnelles</h3><p><a href="tel:+33745456962">07 45 45 69 62</a><br><a href="mailto:contact@atelierdedemain.fr">contact@atelierdedemain.fr</a><br><a href="https://wa.me/33745456962" target="_blank" rel="noopener noreferrer">Contact WhatsApp</a></p></article>
+          <article><h3>À propos de l’activité</h3><p>L’Atelier de Demain · entrepreneur individuel · SIRET 939 615 647 00012.<br><a href="https://www.atelierdedemain.fr/mentions-legales" target="_blank" rel="noopener noreferrer">Informations légales du site principal</a></p></article>
+        </div>
+        <h3 class="a2d-faq-title">Questions fréquentes</h3>
+        <div class="a2d-faq">
+          <details><summary>Comment demander une intervention ?</summary><p>Contactez-nous par téléphone, WhatsApp ou e-mail. Décrivez le problème, le modèle de l’appareil et votre commune pour que nous puissions étudier la demande.</p></details>
+          <details><summary>Comment connaître le prix et le délai ?</summary><p>Le coût et le délai dépendent du diagnostic, du déplacement, des éventuelles pièces et de la nature du projet. Demandez une proposition avant de prendre une décision.</p></details>
+          <details><summary>Travaillez-vous aussi avec les entreprises ?</summary><p>Oui. Nous étudions les demandes des commerçants, artisans, indépendants et entreprises : assistance informatique, réseaux, équipements et solutions numériques.</p></details>
+          <details><summary>Puis-je donner mon avis sans être client ?</summary><p>Oui, pour la présentation, le concept ou la navigation du site. Utilisez le formulaire « Votre avis ». Les avis sur une prestation doivent décrire une intervention réellement vécue.</p></details>
+          <details><summary>Mes données sont-elles nécessaires ?</summary><p>Ne transmettez que les informations utiles à votre demande. Ne communiquez pas vos mots de passe ni de documents confidentiels dans le formulaire d’avis. Ce formulaire prépare un message dans votre application e-mail ou WhatsApp ; il ne possède pas de base d’avis publique.</p></details>
+        </div>
+      </div>
+    </section>
     <section id="contact" class="contact" aria-labelledby="contact-title">
       <div class="wrap"><div class="contact-box">
         <div><div class="eyebrow">Parlons de votre besoin</div><h2 id="contact-title">Une panne ? Un projet ? Une idée ?</h2><p>Décrivez votre appareil, votre problème ou votre projet numérique. Nous pourrons étudier votre demande et vous proposer une intervention ou un devis adapté.</p></div>
@@ -232,7 +369,7 @@
       </div></div>
     </section>
   </main>
-  <footer class="footer"><div class="wrap footer-inner"><span>© L’Atelier de Demain — Réparation &amp; solutions numériques</span><a href="https://atelierdedemain.fr/">atelierdedemain.fr</a></div></footer>
+  <footer class="footer"><div class="wrap footer-inner"><span>© L’Atelier de Demain — Réparation &amp; solutions numériques</span><nav class="a2d-footer-links" aria-label="Liens utiles"><a href="#reseaux">Nos réseaux</a><a href="#avis">Donner un avis</a><a href="#infos-pratiques">Infos pratiques</a><a href="https://atelierdedemain.fr/">atelierdedemain.fr</a></nav></div></footer>
   <a class="whatsapp-float" href="https://wa.me/33745456962" target="_blank" rel="noopener noreferrer" aria-label="Contacter L’Atelier de Demain sur WhatsApp" title="Contact WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-whatsapp"/></svg></a>
 <script>
 (()=>{'use strict';
@@ -285,6 +422,38 @@ if('IntersectionObserver'in window){new IntersectionObserver(es=>{visible=es[0].
 setInterval(()=>{if(!paused&&visible&&!document.hidden&&!dialog.open&&!spot.matches(':hover')&&!spot.contains(document.activeElement))move(1,false)},4800);reduced.addEventListener?.('change',e=>{if(e.matches){paused=true;syncPause()}});
 $$('.service-grid .service').forEach((card,i)=>card.append(arrowButton('a2d-card-action','Découvrir les solutions',()=>openGuide(i))));
 setTimeout(()=>{let seen=false;try{seen=sessionStorage.getItem('a2d-guide-seen')==='1'}catch{}if(!seen&&!touched&&!dialog.open&&!document.hidden){toast.hidden=false;try{sessionStorage.setItem('a2d-guide-seen','1')}catch{}}},8000);
+})();
+</script>
+
+<script>
+(function(){'use strict';
+function makeReviewMessage(topic,rating,comment){
+  const topics={site:"Concept et présentation du site",navigation:"Navigation et guide interactif",service:"Prestation réellement effectuée",suggestion:"Suggestion ou problème rencontré"};
+  const note=String(rating??"");
+  const body=String(comment??"").trim();
+  if(!Object.prototype.hasOwnProperty.call(topics,topic)||!/^[1-5]$/.test(note)||body.length<3||body.length>1000)return null;
+  const subject="Retour — "+topics[topic];
+  const message="Bonjour L’Atelier de Demain,\n\nSujet : "+topics[topic]+"\nNote : "+note+"/5\n\nMon commentaire :\n"+body;
+  return {subject,message,email:"mailto:contact@atelierdedemain.fr?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(message),whatsapp:"https://wa.me/33745456962?text="+encodeURIComponent(message)};
+}
+function mountFeedback(doc,location,makeMessage){
+ const form=doc.getElementById("a2d-feedback-form");
+ const fallback=doc.getElementById("a2d-feedback-fallback");
+ const state=doc.getElementById("a2d-feedback-state");
+ if(!form||!fallback||!state)return false;
+ const comment=form.elements.namedItem("comment");
+ form.addEventListener("input",()=>{comment.setCustomValidity("");state.textContent=""});
+ form.addEventListener("submit",event=>{
+   event.preventDefault();
+   const data=makeMessage(form.elements.namedItem("topic").value,form.elements.namedItem("rating").value,comment.value);
+   if(!data){comment.setCustomValidity(comment.value.trim().length<3?"Écrivez au moins trois caractères.":"Vérifiez votre note et votre commentaire.");form.reportValidity();return;}
+   const channel=event.submitter?.value==="whatsapp"?"whatsapp":"email";
+   state.textContent="Votre message est préparé. Confirmez son envoi dans votre application de messagerie.";
+   try{location.assign(data[channel])}catch{state.textContent="Impossible d’ouvrir votre application. Utilisez les coordonnées de contact ci-dessus.";fallback.hidden=false}
+ });
+ form.hidden=false;fallback.hidden=true;return true;
+}
+mountFeedback(document,window.location,makeReviewMessage);
 })();
 </script>
 </body>
