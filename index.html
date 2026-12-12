@@ -172,7 +172,7 @@
 #a2d-public-reviews [hidden]{display:none!important}
 #a2d-public-reviews{overflow-wrap:anywhere}
 .a2d-review-public label{display:block;color:#fff;margin-top:8px}
-.a2d-review-public input,.a2d-review-public select,#rv-form>input{display:block;width:100%;min-width:0;background:#fff;color:#152338;border:1px solid #aebdcb;padding:10px;border-radius:9px;font:inherit}
+.a2d-review-public input,.a2d-review-public select,#rv-form>input,#rv-date{display:block;width:100%;min-width:0;background:#fff;color:#152338;border:1px solid #aebdcb;padding:10px;border-radius:9px;font:inherit}
 .a2d-review-public button{background:#fff;color:#152338;border:1px solid #c9d5e0;padding:10px 14px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;margin:8px 4px 0 0}
 #rv-form button{width:100%;font:inherit;font-weight:750;cursor:pointer}
 #a2d-public-reviews button:disabled{opacity:.55;cursor:not-allowed}
@@ -184,6 +184,8 @@
 #rv-list article small{color:#526174}
 #rv-list .rv-stars{color:#946300;font-weight:750}
 #rv-turnstile{max-width:100%;overflow:auto}
+#rv-experience-date{display:grid;gap:12px}
+#rv-experience-date label{font-weight:750;color:var(--ink)}
 #rv-result,#rv-availability{overflow-wrap:anywhere}
 #rv-availability{font-size:.86rem}
 </style><style>
@@ -477,8 +479,10 @@
             <label for="rv-nickname">Votre nom ou pseudonyme</label>
             <input id="rv-nickname" name="nickname" maxlength="40" required placeholder="Votre nom ou pseudonyme">
             <fieldset class="a2d-rating"><legend>Votre note sur 5</legend><div class="a2d-rating-options"><label class="a2d-rating-option"><input type="radio" name="rating" value="1" required><span><b aria-hidden="true">★</b><small>1/5</small></span><span class="a2d-rating-sr">1 sur 5</span></label><label class="a2d-rating-option"><input type="radio" name="rating" value="2" required><span><b aria-hidden="true">★</b><small>2/5</small></span><span class="a2d-rating-sr">2 sur 5</span></label><label class="a2d-rating-option"><input type="radio" name="rating" value="3" required><span><b aria-hidden="true">★</b><small>3/5</small></span><span class="a2d-rating-sr">3 sur 5</span></label><label class="a2d-rating-option"><input type="radio" name="rating" value="4" required><span><b aria-hidden="true">★</b><small>4/5</small></span><span class="a2d-rating-sr">4 sur 5</span></label><label class="a2d-rating-option"><input type="radio" name="rating" value="5" required><span><b aria-hidden="true">★</b><small>5/5</small></span><span class="a2d-rating-sr">5 sur 5</span></label></div></fieldset>
-            <label for="rv-date">Date de votre expérience</label>
-            <input id="rv-date" type="date" name="experienceDate" required>
+            <div id="rv-experience-date" hidden>
+              <label for="rv-date">Date de votre intervention</label>
+              <input id="rv-date" type="date" name="experienceDate" disabled>
+            </div>
             <label for="rv-comment">Votre commentaire</label>
             <textarea id="rv-comment" name="comment" rows="4" minlength="3" maxlength="1000" required placeholder="Partagez votre expérience…" aria-describedby="rv-public-notice"></textarea>
             <p id="rv-public-notice" class="a2d-feedback-privacy">Votre avis sera publié après modération. N’indiquez aucune donnée confidentielle.</p>
@@ -661,7 +665,7 @@ $$('.service-grid .service').forEach((card,i)=>card.append(arrowButton('a2d-card
  const api=async(path,data)=>{const r=await fetch("/api/avis/"+path,{cache:"no-store",credentials:"same-origin",...(data?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)}:{})});const j=await r.json();if(!r.ok)throw Error(j.error||"Service indisponible.");return j};
  const node=(tag,value,cls)=>{const n=document.createElement(tag);n.textContent=value;if(cls)n.className=cls;return n};
  const sync=()=>{submit.disabled=!available||busy||!token};
- async function load(append=false){const n=++seq,c=category.value;more.disabled=true;if(!append){list.replaceChildren();next=null}try{const j=await api("public?category="+encodeURIComponent(c)+"&offset="+(append?next:0));if(n!==seq)return;const s=j.summary;$("rv-summary").textContent=s.count?Number(s.average).toFixed(1).replace(".",",")+"/5 · "+s.count+" avis publiés":"Aucun avis publié dans cette catégorie.";for(const a of j.reviews){const el=node("article","");el.append(node("strong",a.nickname),node("p","★".repeat(a.rating)+" — "+a.rating+"/5","rv-stars"),node("p",a.comment),node("small","Expérience : "+a.experience_date+" · Publication : "+new Date(a.published_at*1000).toLocaleDateString("fr-FR")));list.append(el)}next=j.next;more.hidden=next===null;if(j.limited)$("rv-summary").textContent+=" · Liste limitée aux 2 020 premiers avis."}catch(e){if(n===seq){$("rv-summary").textContent=e.message;more.hidden=true}}finally{if(n===seq)more.disabled=false}}
+ async function load(append=false){const n=++seq,c=category.value;more.disabled=true;if(!append){list.replaceChildren();next=null}try{const j=await api("public?category="+encodeURIComponent(c)+"&offset="+(append?next:0));if(n!==seq)return;const s=j.summary;$("rv-summary").textContent=s.count?Number(s.average).toFixed(1).replace(".",",")+"/5 · "+s.count+" avis publiés":"Aucun avis publié dans cette catégorie.";for(const a of j.reviews){const el=node("article","");el.append(node("strong",a.nickname),node("p","★".repeat(a.rating)+" — "+a.rating+"/5","rv-stars"),node("p",a.comment),node("small",(a.category==="service"?"Intervention : "+a.experience_date+" · ":"")+"Avis du "+new Date((a.created_at??a.published_at)*1000).toLocaleDateString("fr-FR",{timeZone:"Europe/Paris"})+" · Publié le "+new Date(a.published_at*1000).toLocaleDateString("fr-FR",{timeZone:"Europe/Paris"})));list.append(el)}next=j.next;more.hidden=next===null;if(j.limited)$("rv-summary").textContent+=" · Liste limitée aux 2 020 premiers avis."}catch(e){if(n===seq){$("rv-summary").textContent=e.message;more.hidden=true}}finally{if(n===seq)more.disabled=false}}
  const reset=()=>{token="";sync();if(widget!==null)try{window.turnstile.reset(widget)}catch{}};
  async function init(){
    try{
@@ -690,19 +694,27 @@ $$('.service-grid .service').forEach((card,i)=>card.append(arrowButton('a2d-card
    const d=new FormData(form);
    // Le bouton explicite de dépôt public vaut demande de publication.
    // Le contrat API reste inchangé : aucune publication ne part à la saisie.
-   const payload={category:String(d.get("category")||""),rating:Number(d.get("rating")),nickname:String(d.get("nickname")||""),comment:String(d.get("comment")||""),experienceDate:String(d.get("experienceDate")||""),consent:true,token};
+   const payload={category:String(d.get("category")||""),rating:Number(d.get("rating")),nickname:String(d.get("nickname")||""),comment:String(d.get("comment")||""),...(d.get("category")==="service"?{experienceDate:String(d.get("experienceDate")||"")}:{}),consent:true,token};
    try{
      const j=await api("submit",payload);
      if(j.status!=="pending"||typeof j.receipt!=="string"||!/^[a-f0-9]{64}$/.test(j.receipt))throw Error("Enregistrement non confirmé. Contactez-nous avant de réessayer.");
      $("rv-result").textContent="Avis enregistré, en attente de modération. Conservez ce code confidentiel : "+j.receipt;
-     $("rv-receipt").value=j.receipt;form.reset();form.elements.experienceDate.value=form.elements.experienceDate.max;
+     $("rv-receipt").value=j.receipt;form.reset();form.elements.experienceDate.value=form.elements.experienceDate.max;syncDate();
      category.value=payload.category;await load();
    }catch(e){$("rv-result").textContent=e.message}
    finally{busy=false;reset()}
  });
  async function track(withdraw){const receipt=$("rv-receipt").value.trim();if(!/^[a-f0-9]{64}$/.test(receipt)){$("rv-tracking").textContent="Code de suivi invalide.";return}if(withdraw&&!confirm("Retirer définitivement cet avis ?"))return;const buttons=[$("rv-status"),$("rv-withdraw")];buttons.forEach(b=>b.disabled=true);try{const j=await api(withdraw?"withdraw":"status",{receipt});$("rv-tracking").textContent=withdraw?"Avis retiré.":({pending:"En attente",published:"Publié",rejected:"Refusé"}[j.status]||j.status)+(j.reason?" — "+j.reason:"");if(withdraw){$("rv-receipt").value="";load()}}catch(e){$("rv-tracking").textContent=e.message}finally{buttons.forEach(b=>b.disabled=false)}}
  $("rv-status").addEventListener("click",()=>track(false));$("rv-withdraw").addEventListener("click",()=>track(true));
- const now=new Date(),date=form.elements.experienceDate;date.max=now.toISOString().slice(0,10);date.value=date.max;date.min=new Date(now.getTime()-365*86400000).toISOString().slice(0,10);init();
+ const date=form.elements.experienceDate;
+ function parisDay(now){const parts=new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day}
+ function syncDate(){
+   const service=form.elements.category.value==="service";
+   $("rv-experience-date").hidden=!service;date.disabled=!service;date.required=service;
+   const today=parisDay(new Date());date.max=today;date.min=new Date(Date.parse(today+"T00:00:00Z")-365*86400000).toISOString().slice(0,10);
+   if(service&&(!date.value||date.value>date.max))date.value=today;
+ }
+ form.elements.category.addEventListener("change",syncDate);syncDate();init();
 })();</script><script>(function supportUI(){
  const $=id=>document.getElementById(id);
  const btn=$("support-like"),status=$("support-status"),count=$("support-count"),challenge=$("support-challenge"),share=$("support-share");
