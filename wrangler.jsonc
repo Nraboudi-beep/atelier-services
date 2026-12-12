@@ -24,7 +24,7 @@
   },
   "vars": {
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGrTCKyUFJ4wF1RY",
-    "REVIEWS_ENABLED": "false",
+    "REVIEWS_ENABLED": "true",
     "SUPPORT_ENABLED": "true"
   },
   "previews": {
