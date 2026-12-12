@@ -171,17 +171,18 @@
 <style>
 #a2d-public-reviews [hidden]{display:none!important}
 #a2d-public-reviews{overflow-wrap:anywhere}
-.a2d-review-public label{display:block;color:#fff;margin-top:8px}
-.a2d-review-public input,.a2d-review-public select,#rv-form>input,#rv-date{display:block;width:100%;min-width:0;background:#fff;color:#152338;border:1px solid #aebdcb;padding:10px;border-radius:9px;font:inherit}
-.a2d-review-public button{background:#fff;color:#152338;border:1px solid #c9d5e0;padding:10px 14px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;margin:8px 4px 0 0}
+#rv-form>input,#rv-date{display:block;width:100%;min-width:0;background:#fff;color:#152338;border:1px solid #aebdcb;padding:10px;border-radius:9px;font:inherit}
 #rv-form button{width:100%;font:inherit;font-weight:750;cursor:pointer}
 #a2d-public-reviews button:disabled{opacity:.55;cursor:not-allowed}
-.a2d-review-public details,#rv-form details{border-top:1px solid #718398;padding-top:12px;margin-top:14px}
+#rv-form details{border-top:1px solid #718398;padding-top:12px;margin-top:14px}
 #a2d-public-reviews summary{cursor:pointer;font-weight:700}
 #a2d-public-reviews a{text-decoration:underline;text-underline-offset:3px}
 #rv-list article{background:#fff;color:#152338;padding:12px;border-radius:12px;margin:10px 0}
 #rv-list article p{color:#152338;white-space:pre-wrap}
-#rv-list article small{color:#526174}
+#rv-list article small{color:#526174;display:block}
+#rv-list .rv-category-label{font-weight:700;margin-top:4px}
+#rv-list-state{font-size:.92rem}
+#rv-next{min-height:1px}
 #rv-list .rv-stars{color:#946300;font-weight:750}
 #rv-turnstile{max-width:100%;overflow:auto}
 #rv-experience-date{display:grid;gap:12px}
@@ -455,20 +456,9 @@
           <div class="eyebrow">Votre opinion compte</div>
           <h2 id="a2d-feedback-title">Les avis de notre communauté</h2>
           <p>Vous découvrez notre site ? Évaluez sa présentation, sa navigation ou son concept, même sans avoir commandé de prestation. Vous avez bénéficié d’une intervention ? Partagez votre expérience réelle, positive ou négative.</p>
-          <div class="a2d-review-public">
-            <h3>Consulter les avis</h3>
-            <label for="rv-category">Catégorie</label>
-            <select id="rv-category" disabled><option value="site">Concept et site Internet</option><option value="service">Prestations techniques</option></select>
-            <p id="rv-summary" role="status">Vérification de la disponibilité des avis…</p>
-            <div id="rv-list"></div>
-            <button id="rv-more" type="button" hidden>Voir plus d’avis</button>
-            <details><summary>Suivre ou retirer mon avis</summary><label>Code de suivi<input id="rv-receipt" autocomplete="off" maxlength="64"></label><button id="rv-status" type="button" disabled>Consulter</button><button id="rv-withdraw" type="button" disabled>Retirer mon avis</button><p id="rv-tracking" role="status"></p></details>
-          </div>
-          <div class="a2d-review-public">
-            <h3>Nos autres espaces</h3>
-            <p><a href="https://www.facebook.com/profile.php?id=61594639220835" target="_blank" rel="noopener noreferrer">Retrouvez-nous sur Facebook</a>.</p>
-            <p>Le lien direct vers notre fiche Google sera ajouté dès qu’il sera disponible. Les avis de ce site sont indépendants des avis externes.</p>
-          </div>
+          <p id="rv-list-state" role="status">Chargement des avis publics…</p>
+          <div id="rv-list" aria-label="Avis publiés"></div>
+          <div id="rv-next" aria-hidden="true" hidden></div>
         </div>
         <div class="a2d-feedback-panel">
           <h3>Donnez-nous votre avis</h3>
@@ -486,7 +476,7 @@
             <label for="rv-comment">Votre commentaire</label>
             <textarea id="rv-comment" name="comment" rows="4" minlength="3" maxlength="1000" required placeholder="Partagez votre expérience…" aria-describedby="rv-public-notice"></textarea>
             <p id="rv-public-notice" class="a2d-feedback-privacy">Votre avis sera publié après modération. N’indiquez aucune donnée confidentielle.</p>
-            <details><summary>Règles de publication et confidentialité</summary><p class="a2d-feedback-privacy">Les avis sont modérés indépendamment de leur note, dans un délai maximal de 30 jours, et conservés au maximum 365 jours après leur dépôt. Ils sont classés du plus récemment publié au plus ancien. Les expériences sont déclarées par leurs auteurs et ne sont pas systématiquement vérifiées. La protection anti-robot est assurée par Cloudflare Turnstile et une empreinte temporaire de l’adresse IP, supprimée par le nettoyage quotidien après expiration. Vous pouvez suivre ou retirer votre avis avec le code confidentiel délivré après le dépôt. Contact : <a href="mailto:contact@atelierdedemain.fr">contact@atelierdedemain.fr</a>.</p></details>
+            <details><summary>Règles de publication et confidentialité</summary><p class="a2d-feedback-privacy">Les avis sont modérés indépendamment de leur note, dans un délai maximal de 30 jours, et conservés au maximum 365 jours après leur dépôt. Ils sont classés du plus récemment publié au plus ancien. Les expériences sont déclarées par leurs auteurs et ne sont pas systématiquement vérifiées. La protection anti-robot est assurée par Cloudflare Turnstile et une empreinte temporaire de l’adresse IP, supprimée par le nettoyage quotidien après expiration. Pour toute demande concernant votre avis, notamment sa rectification ou son retrait, contactez-nous à l’adresse suivante : <a href="mailto:contact@atelierdedemain.fr">contact@atelierdedemain.fr</a>.</p></details>
             <div id="rv-turnstile"></div>
             <p id="rv-availability" role="status">Vérification du service d’avis…</p>
             <button type="submit" class="button primary" disabled>Publier mon avis</button>
@@ -512,7 +502,7 @@
           <details><summary>Comment connaître le prix et le délai ?</summary><p>Le coût et le délai dépendent du diagnostic, du déplacement, des éventuelles pièces et de la nature du projet. Demandez une proposition avant de prendre une décision.</p></details>
           <details><summary>Travaillez-vous aussi avec les entreprises ?</summary><p>Oui. Nous étudions les demandes des commerçants, artisans, indépendants et entreprises : assistance informatique, réseaux, équipements et solutions numériques.</p></details>
           <details><summary>Puis-je donner mon avis sans être client ?</summary><p>Oui, pour la présentation, le concept ou la navigation du site. Utilisez le formulaire « Votre avis ». Les avis sur une prestation doivent décrire une intervention réellement vécue.</p></details>
-          <details><summary>Mes données sont-elles nécessaires ?</summary><p>Un nom ou pseudonyme est nécessaire. Ne communiquez aucune donnée confidentielle. Un code de suivi permet de consulter ou retirer votre avis.</p></details>
+          <details><summary>Mes données sont-elles nécessaires ?</summary><p>Un nom ou pseudonyme est nécessaire. Votre avis est public après modération. Ne communiquez aucune donnée confidentielle. Pour toute demande concernant un avis, contactez-nous à contact@atelierdedemain.fr.</p></details>
         </div>
       </div>
     </section>
@@ -660,19 +650,55 @@ $$('.service-grid .service').forEach((card,i)=>card.append(arrowButton('a2d-card
    return loading;
  };
 })();</script><script>(function publicUI(){
- const $=id=>document.getElementById(id),form=$("rv-form"),category=$("rv-category"),list=$("rv-list"),more=$("rv-more"),submit=form.querySelector("button[type=submit]");
- let next=null,seq=0,token="",widget=null,busy=false,available=false;
+ const $=id=>document.getElementById(id),form=$("rv-form"),list=$("rv-list"),sentinel=$("rv-next"),submit=form.querySelector("button[type=submit]");
+ let next=null,loading=false,observer=null,token="",widget=null,busy=false,available=false;
  const api=async(path,data)=>{const r=await fetch("/api/avis/"+path,{cache:"no-store",credentials:"same-origin",...(data?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)}:{})});const j=await r.json();if(!r.ok)throw Error(j.error||"Service indisponible.");return j};
  const node=(tag,value,cls)=>{const n=document.createElement(tag);n.textContent=value;if(cls)n.className=cls;return n};
  const sync=()=>{submit.disabled=!available||busy||!token};
- async function load(append=false){const n=++seq,c=category.value;more.disabled=true;if(!append){list.replaceChildren();next=null}try{const j=await api("public?category="+encodeURIComponent(c)+"&offset="+(append?next:0));if(n!==seq)return;const s=j.summary;$("rv-summary").textContent=s.count?Number(s.average).toFixed(1).replace(".",",")+"/5 · "+s.count+" avis publiés":"Aucun avis publié dans cette catégorie.";for(const a of j.reviews){const el=node("article","");el.append(node("strong",a.nickname),node("p","★".repeat(a.rating)+" — "+a.rating+"/5","rv-stars"),node("p",a.comment),node("small",(a.category==="service"?"Intervention : "+a.experience_date+" · ":"")+"Avis du "+new Date((a.created_at??a.published_at)*1000).toLocaleDateString("fr-FR",{timeZone:"Europe/Paris"})+" · Publié le "+new Date(a.published_at*1000).toLocaleDateString("fr-FR",{timeZone:"Europe/Paris"})));list.append(el)}next=j.next;more.hidden=next===null;if(j.limited)$("rv-summary").textContent+=" · Liste limitée aux 2 020 premiers avis."}catch(e){if(n===seq){$("rv-summary").textContent=e.message;more.hidden=true}}finally{if(n===seq)more.disabled=false}}
+ // Tous les avis réellement publiés, deux catégories confondues, du plus récent au plus ancien.
+ const categoryLabels={site:"Concept et site Internet",service:"Prestation technique"};
+ const dateLabel=value=>new Date(value*1000).toLocaleDateString("fr-FR",{timeZone:"Europe/Paris"});
+ async function load(append=false){
+   if(loading||(append&&next===null))return;
+   loading=true;
+   const offset=append?next:0;
+   if(observer)observer.unobserve(sentinel);
+   sentinel.hidden=true;
+   if(!append){list.replaceChildren();next=null}
+   try{
+     const j=await api("public?category=all&offset="+offset);
+     if(!Array.isArray(j.reviews)||!j.summary||!Number.isFinite(Number(j.summary.count)))throw Error("Réponse des avis invalide.");
+     for(const a of j.reviews){
+       const el=node("article","");
+       el.append(node("strong",a.nickname),node("small",categoryLabels[a.category]||"Avis","rv-category-label"),
+         node("p","★".repeat(a.rating)+" — "+a.rating+"/5","rv-stars"),node("p",a.comment),
+         node("small",(a.category==="service"?"Intervention : "+a.experience_date+" · ":"")+"Avis du "+dateLabel(a.created_at??a.published_at)+" · Publié le "+dateLabel(a.published_at)));
+       list.append(el);
+     }
+     const count=Number(j.summary.count);
+     $("rv-list-state").textContent=count?(count+" avis publié"+(count===1?"":"s")):"Aucun avis publié pour le moment.";
+     next=Number.isInteger(j.next)&&j.next>offset?j.next:null;
+     if(j.limited)$("rv-list-state").textContent+=" · Liste limitée aux 2 020 avis les plus récents.";
+   }catch{
+     next=null;
+     $("rv-list-state").textContent=append?"Impossible de charger la suite des avis. Actualisez la page pour réessayer.":"Les avis publics sont temporairement indisponibles.";
+   }finally{
+     loading=false;
+     if(next!==null){
+       sentinel.hidden=false;
+       if(observer)observer.observe(sentinel);
+       else setTimeout(()=>load(true),0);
+     }
+   }
+ }
+ if("IntersectionObserver" in window){
+   observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting))load(true)},{rootMargin:"300px 0px"});
+ }
  const reset=()=>{token="";sync();if(widget!==null)try{window.turnstile.reset(widget)}catch{}};
  async function init(){
    try{
      const c=await api("config");
      if(!c.sitekey)throw Error("Configuration indisponible.");
-     category.disabled=false;$("rv-status").disabled=false;$("rv-withdraw").disabled=false;
-     await load();
      const ts=await a2dLoadTurnstile();
      available=true;
      widget=ts.render("#rv-turnstile",{sitekey:c.sitekey,action:"a2d_review",size:"flexible",
@@ -682,11 +708,9 @@ $$('.service-grid .service').forEach((card,i)=>card.append(arrowButton('a2d-card
      if(!token)$("rv-availability").textContent="Terminez la vérification anti-robot pour déposer votre avis.";
    }catch{
      available=false;sync();
-     if(category.disabled)$("rv-summary").textContent="La consultation des avis est temporairement indisponible.";
      $("rv-availability").textContent="Le dépôt d’avis est temporairement indisponible.";
    }
  }
- category.addEventListener("change",()=>load());more.addEventListener("click",()=>{if(next!==null)load(true)});
  form.addEventListener("submit",async e=>{
    e.preventDefault();if(!available||busy||!token||!form.reportValidity())return;
    if(!form.elements.nickname.value.trim()){$("rv-result").textContent="Indiquez votre nom ou pseudonyme.";form.elements.nickname.focus();return;}
@@ -694,18 +718,15 @@ $$('.service-grid .service').forEach((card,i)=>card.append(arrowButton('a2d-card
    const d=new FormData(form);
    // Le bouton explicite de dépôt public vaut demande de publication.
    // Le contrat API reste inchangé : aucune publication ne part à la saisie.
-   const payload={category:String(d.get("category")||""),rating:Number(d.get("rating")),nickname:String(d.get("nickname")||""),comment:String(d.get("comment")||""),...(d.get("category")==="service"?{experienceDate:String(d.get("experienceDate")||"")}:{}),consent:true,token};
+   const payload={category:String(d.get("category")||""),rating:Number(d.get("rating")),nickname:String(d.get("nickname")||""),comment:String(d.get("comment")||""),...(d.get("category")==="service"?{experienceDate:String(d.get("experienceDate")||"")}:{}),consent:true,interfaceVersion:2,token};
    try{
      const j=await api("submit",payload);
-     if(j.status!=="pending"||typeof j.receipt!=="string"||!/^[a-f0-9]{64}$/.test(j.receipt))throw Error("Enregistrement non confirmé. Contactez-nous avant de réessayer.");
-     $("rv-result").textContent="Avis enregistré, en attente de modération. Conservez ce code confidentiel : "+j.receipt;
-     $("rv-receipt").value=j.receipt;form.reset();form.elements.experienceDate.value=form.elements.experienceDate.max;syncDate();
-     category.value=payload.category;await load();
+     if(j.status!=="pending")throw Error("Enregistrement non confirmé. Contactez-nous avant de réessayer.");
+     $("rv-result").textContent="Merci ! Votre avis a bien été enregistré. Il sera publié après modération.";
+     form.reset();form.elements.experienceDate.value=form.elements.experienceDate.max;syncDate();
    }catch(e){$("rv-result").textContent=e.message}
    finally{busy=false;reset()}
  });
- async function track(withdraw){const receipt=$("rv-receipt").value.trim();if(!/^[a-f0-9]{64}$/.test(receipt)){$("rv-tracking").textContent="Code de suivi invalide.";return}if(withdraw&&!confirm("Retirer définitivement cet avis ?"))return;const buttons=[$("rv-status"),$("rv-withdraw")];buttons.forEach(b=>b.disabled=true);try{const j=await api(withdraw?"withdraw":"status",{receipt});$("rv-tracking").textContent=withdraw?"Avis retiré.":({pending:"En attente",published:"Publié",rejected:"Refusé"}[j.status]||j.status)+(j.reason?" — "+j.reason:"");if(withdraw){$("rv-receipt").value="";load()}}catch(e){$("rv-tracking").textContent=e.message}finally{buttons.forEach(b=>b.disabled=false)}}
- $("rv-status").addEventListener("click",()=>track(false));$("rv-withdraw").addEventListener("click",()=>track(true));
  const date=form.elements.experienceDate;
  function parisDay(now){const parts=new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day}
  function syncDate(){
@@ -714,7 +735,7 @@ $$('.service-grid .service').forEach((card,i)=>card.append(arrowButton('a2d-card
    const today=parisDay(new Date());date.max=today;date.min=new Date(Date.parse(today+"T00:00:00Z")-365*86400000).toISOString().slice(0,10);
    if(service&&(!date.value||date.value>date.max))date.value=today;
  }
- form.elements.category.addEventListener("change",syncDate);syncDate();init();
+ form.elements.category.addEventListener("change",syncDate);syncDate();load();init();
 })();</script><script>(function supportUI(){
  const $=id=>document.getElementById(id);
  const btn=$("support-like"),status=$("support-status"),count=$("support-count"),challenge=$("support-challenge"),share=$("support-share");

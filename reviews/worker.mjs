@@ -38,7 +38,7 @@ async function routeReview(req,svc){
  const now=svc.now();
  if(path==="/api/avis/config"&&method==="GET")return out(200,{sitekey:svc.sitekey});
  if(path==="/api/avis/public"&&method==="GET"){
-   const cat=query.category;if(!["site","service"].includes(cat))return fail(400,"Catégorie invalide.");
+   const cat=query.category||"all";if(!["site","service","all"].includes(cat))return fail(400,"Catégorie invalide.");
    const offset=offsetValue(query.offset);
    const rows=await svc.store.publicList(cat,now,offset);
    const summary=await svc.store.publicSummary(cat,now);
@@ -63,20 +63,21 @@ async function routeReview(req,svc){
    return fail(404,"Route inconnue.");
  }
  if(path==="/api/avis/submit"&&method==="POST"){
-   const review=validateReview(await req.read(),now);
+   const data=await req.read(),dataVersion=data?.interfaceVersion;
+   const review=validateReview(data,now);
    if(!review)return fail(400,"Vérifiez votre nom ou pseudonyme, la note, le commentaire et, pour une prestation, la date d’intervention.");
    if(!await svc.verify(review.token,req.ip))return fail(403,"Vérification anti-robot refusée. Réessayez.");
    if(!req.ip||!await svc.allowSubmission(req.ip,now))return fail(429,"Limite de dépôts atteinte. Réessayez plus tard.");
    const receipt=svc.random(32),id=svc.random(16);
    const contentHash=await svc.hash(JSON.stringify([review.category,review.rating,review.experienceDate,review.nickname,review.comment]));
    const inserted=await svc.store.insert({id,receiptHash:await svc.hash(receipt),contentHash,category:review.category,rating:review.rating,nickname:review.nickname,comment:review.comment,experienceDate:review.experienceDate,createdAt:now,expiresAt:now+365*86400});
-   return inserted?out(201,{status:"pending",receipt}):fail(409,"Avis identique déjà déposé ou file de modération pleine.");
+   return inserted?out(201,dataVersion===2?{status:"pending"}:{status:"pending",receipt}):fail(409,"Avis identique déjà déposé ou file de modération pleine.");
  }
  if((path==="/api/avis/status"||path==="/api/avis/withdraw")&&method==="POST"){
    const data=await req.read();if(!receiptValid(data?.receipt))return fail(400,"Code de suivi invalide.");
    const hash=await svc.hash(data.receipt);
    if(path.endsWith("/withdraw")){
-     return await svc.store.withdraw(hash,now)?out(200,{withdrawn:true}):fail(404,"Avis introuvable ou expiré.");
+     return fail(403,"Le retrait autonome est désactivé. Contactez contact@atelierdedemain.fr pour toute demande concernant votre avis.");
    }
    const row=await svc.store.status(hash,now);
    if(!row)return fail(404,"Avis introuvable ou expiré.");
@@ -88,8 +89,8 @@ async function routeReview(req,svc){
 function reviewStatements(db){
  const q=(sql,...args)=>db.prepare(sql).bind(...args);
  return {
-   publicSummary:(cat,now)=>q("SELECT COUNT(*) AS count,AVG(rating) AS average FROM reviews WHERE status='published' AND category=? AND expires_at>?",cat,now),
-   publicList:(cat,now,offset)=>q("SELECT id,category,rating,nickname,comment,experience_date,created_at,published_at FROM reviews WHERE status='published' AND category=? AND expires_at>? ORDER BY published_at DESC,id DESC LIMIT 21 OFFSET ?",cat,now,offset),
+   publicSummary:(cat,now)=>cat==="all"?q("SELECT COUNT(*) AS count,AVG(rating) AS average FROM reviews WHERE status='published' AND expires_at>?",now):q("SELECT COUNT(*) AS count,AVG(rating) AS average FROM reviews WHERE status='published' AND category=? AND expires_at>?",cat,now),
+   publicList:(cat,now,offset)=>cat==="all"?q("SELECT id,category,rating,nickname,comment,experience_date,created_at,published_at FROM reviews WHERE status='published' AND expires_at>? ORDER BY published_at DESC,id DESC LIMIT 21 OFFSET ?",now,offset):q("SELECT id,category,rating,nickname,comment,experience_date,created_at,published_at FROM reviews WHERE status='published' AND category=? AND expires_at>? ORDER BY published_at DESC,id DESC LIMIT 21 OFFSET ?",cat,now,offset),
    insert:r=>q("INSERT OR IGNORE INTO reviews(id,receipt_hash,content_hash,category,rating,nickname,comment,experience_date,created_at,expires_at,status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending' WHERE (SELECT COUNT(*) FROM reviews WHERE status='pending' AND expires_at>? AND created_at>?)<500",r.id,r.receiptHash,r.contentHash,r.category,r.rating,r.nickname,r.comment,r.experienceDate,r.createdAt,r.expiresAt,r.createdAt,r.createdAt-30*86400),
    moderate:(id,action,reason,now)=>action==="publish"?q("UPDATE reviews SET status='published',published_at=?,reason=NULL WHERE id=? AND status='pending' AND expires_at>? AND created_at>?",now,id,now,now-30*86400):q("UPDATE reviews SET status='rejected',reason=? WHERE id=? AND status IN ('pending','published') AND expires_at>?",reason,id,now),
    status:(hash,now)=>q("SELECT status,reason,created_at FROM reviews WHERE receipt_hash=? AND expires_at>?",hash,now),
