@@ -37,7 +37,7 @@
  }
  function renderReview(r){
    const card=node("article",undefined,"review");
-   card.append(node("h3",r.nickname),node("p",categories[r.category]||"Catégorie inconnue","muted"),node("p","★".repeat(Math.max(0,Math.min(5,Number(r.rating)||0)))+" — "+r.rating+"/5","stars"),node("p",r.comment,"comment"),node("p","Expérience : "+r.experience_date+" · Dépôt : "+new Date(r.created_at*1000).toLocaleDateString("fr-FR"),"muted"),node("p",statuses[r.status]||r.status,"muted"));
+   card.append(node("h3",r.nickname),node("p",categories[r.category]||"Catégorie inconnue","muted"),node("p","★".repeat(Math.max(0,Math.min(5,Number(r.rating)||0)))+" — "+r.rating+"/5","stars"),node("p",r.comment,"comment"),node("p",(r.category==="service"?"Intervention : "+r.experience_date+" · ":"")+"Dépôt : "+new Date(r.created_at*1000).toLocaleDateString("fr-FR",{timeZone:"Europe/Paris"}),"muted"),node("p",statuses[r.status]||r.status,"muted"));
    if(r.published_at)card.append(node("p","Publication : "+new Date(r.published_at*1000).toLocaleDateString("fr-FR"),"muted"));
    if(r.reason)card.append(node("p","Motif : "+(reasons[r.reason]||"Autre motif"),"muted"));
    if(r.status==="pending"||r.status==="published"){
