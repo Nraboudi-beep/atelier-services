@@ -8,12 +8,20 @@ const reasons={
   "offtopic": "Contenu sans rapport avec le site ou la prestation évaluée",
   "deadline": "Délai de modération dépassé"
 };
+function parisDay(now){
+ const parts=new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(now*1000));
+ const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day;
+}
 function validateReview(data,now){
  if(!data||typeof data!=="object"||data.consent!==true)return null;
- const {category,rating,experienceDate,token}=data;
- if(!["site","service"].includes(category)||!Number.isInteger(rating)||rating<1||rating>5||typeof experienceDate!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(experienceDate)||typeof token!=="string"||token.length<1||token.length>2048)return null;
- const day=Date.parse(experienceDate+"T00:00:00Z");
- if(!Number.isFinite(day)||new Date(day).toISOString().slice(0,10)!==experienceDate||day>now*1000||day<now*1000-366*86400000)return null;
+ const {category,rating,token}=data;
+ if(!["site","service"].includes(category)||!Number.isInteger(rating)||rating<1||rating>5||typeof token!=="string"||token.length<1||token.length>2048)return null;
+ const today=parisDay(now);
+ // For site reviews the date is always derived from the trusted server clock.
+ const experienceDate=category==="site"?today:data.experienceDate;
+ if(typeof experienceDate!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(experienceDate))return null;
+ const day=Date.parse(experienceDate+"T00:00:00Z"),todayMs=Date.parse(today+"T00:00:00Z");
+ if(!Number.isFinite(day)||new Date(day).toISOString().slice(0,10)!==experienceDate||day>todayMs||day<todayMs-365*86400000)return null;
  if(typeof data.comment!=="string"||typeof data.nickname!=="string")return null;
  const nickname=data.nickname.trim(),comment=data.comment.trim();
  if(!nickname||nickname.length>40||comment.length<3||comment.length>1000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(nickname+comment))return null;
@@ -56,7 +64,7 @@ async function routeReview(req,svc){
  }
  if(path==="/api/avis/submit"&&method==="POST"){
    const review=validateReview(await req.read(),now);
-   if(!review)return fail(400,"Vérifiez votre nom ou pseudonyme, la note, la date et le commentaire.");
+   if(!review)return fail(400,"Vérifiez votre nom ou pseudonyme, la note, le commentaire et, pour une prestation, la date d’intervention.");
    if(!await svc.verify(review.token,req.ip))return fail(403,"Vérification anti-robot refusée. Réessayez.");
    if(!req.ip||!await svc.allowSubmission(req.ip,now))return fail(429,"Limite de dépôts atteinte. Réessayez plus tard.");
    const receipt=svc.random(32),id=svc.random(16);
@@ -81,7 +89,7 @@ function reviewStatements(db){
  const q=(sql,...args)=>db.prepare(sql).bind(...args);
  return {
    publicSummary:(cat,now)=>q("SELECT COUNT(*) AS count,AVG(rating) AS average FROM reviews WHERE status='published' AND category=? AND expires_at>?",cat,now),
-   publicList:(cat,now,offset)=>q("SELECT id,category,rating,nickname,comment,experience_date,published_at FROM reviews WHERE status='published' AND category=? AND expires_at>? ORDER BY published_at DESC,id DESC LIMIT 21 OFFSET ?",cat,now,offset),
+   publicList:(cat,now,offset)=>q("SELECT id,category,rating,nickname,comment,experience_date,created_at,published_at FROM reviews WHERE status='published' AND category=? AND expires_at>? ORDER BY published_at DESC,id DESC LIMIT 21 OFFSET ?",cat,now,offset),
    insert:r=>q("INSERT OR IGNORE INTO reviews(id,receipt_hash,content_hash,category,rating,nickname,comment,experience_date,created_at,expires_at,status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending' WHERE (SELECT COUNT(*) FROM reviews WHERE status='pending' AND expires_at>? AND created_at>?)<500",r.id,r.receiptHash,r.contentHash,r.category,r.rating,r.nickname,r.comment,r.experienceDate,r.createdAt,r.expiresAt,r.createdAt,r.createdAt-30*86400),
    moderate:(id,action,reason,now)=>action==="publish"?q("UPDATE reviews SET status='published',published_at=?,reason=NULL WHERE id=? AND status='pending' AND expires_at>? AND created_at>?",now,id,now,now-30*86400):q("UPDATE reviews SET status='rejected',reason=? WHERE id=? AND status IN ('pending','published') AND expires_at>?",reason,id,now),
    status:(hash,now)=>q("SELECT status,reason,created_at FROM reviews WHERE receipt_hash=? AND expires_at>?",hash,now),
@@ -144,7 +152,7 @@ async function verifyTurnstile(env,token,ip,action="a2d_review"){
 async function qualifyDatabase(db,now,randomValue,hashValue){
  const statements=reviewStatements(db),q=(sql,...args)=>db.prepare(sql).bind(...args);
  const id=randomValue(16),receiptHash=await hashValue(randomValue(32)),contentHash=await hashValue("qualification:"+id),bucket=await hashValue("qualification-limit:"+id);
- const r={id,receiptHash,contentHash,category:"site",rating:1,nickname:"TEST TECHNIQUE - NON PUBLIC",comment:"Controle prive de qualification",experienceDate:new Date(now*1000).toISOString().slice(0,10),createdAt:now,expiresAt:now+600};
+ const r={id,receiptHash,contentHash,category:"site",rating:1,nickname:"TEST TECHNIQUE - NON PUBLIC",comment:"Controle prive de qualification",experienceDate:parisDay(now),createdAt:now,expiresAt:now+600};
  const result=await db.batch([
    statements.publicSummary("site",now),                         // 0
    statements.insert(r),                                         // 1
