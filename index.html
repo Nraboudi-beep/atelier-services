@@ -634,20 +634,38 @@ $$('.service-grid .service').forEach((card,i)=>card.append(arrowButton('a2d-card
 
 
 <script>const a2dLoadTurnstile=(function sharedTurnstile(){
- let loading=null;
+ let loading=null,initialized=null,attempt=0;
  return function load(){
-   if(window.turnstile)return new Promise(resolve=>window.turnstile.ready(()=>resolve(window.turnstile)));
+   if(initialized)return Promise.resolve(initialized);
    if(loading)return loading;
-   loading=new Promise((resolve,reject)=>{
-     const script=document.createElement("script");script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";script.async=true;
-     let done=false;
-     const fail=()=>{if(done)return;done=true;clearTimeout(timer);script.remove();loading=null;reject(Error("Protection anti-robot indisponible."))};
-     const timer=setTimeout(fail,20000);
+   const pending=new Promise((resolve,reject)=>{
+     const script=document.createElement("script"),callback="a2dTurnstileLoaded"+(++attempt);
+     let done=false,timer;
+     const fail=()=>{
+       if(done)return;
+       done=true;clearTimeout(timer);
+       // Ignorer un éventuel rappel tardif après expiration.
+       window[callback]=()=>{};
+       script.remove();
+       reject(Error("Protection anti-robot indisponible. Réessayez."));
+     };
+     window[callback]=()=>{
+       if(done)return;
+       if(!window.turnstile||typeof window.turnstile.render!=="function"){fail();return}
+       done=true;clearTimeout(timer);delete window[callback];
+       initialized=window.turnstile;
+       resolve(initialized);
+     };
+     timer=setTimeout(fail,20000);
      script.onerror=fail;
-     script.onload=()=>{if(done)return;if(!window.turnstile){fail();return}window.turnstile.ready(()=>{if(done)return;done=true;clearTimeout(timer);resolve(window.turnstile)})};
-     document.head.append(script);
+     // Avec async, utiliser le rappel onload de l'API, et non turnstile.ready().
+     script.async=true;
+     script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload="+callback;
+     try{document.head.append(script)}catch{fail()}
    });
-   return loading;
+   loading=pending;
+   pending.catch(()=>{if(loading===pending)loading=null});
+   return pending;
  };
 })();</script><script>(function publicUI(){
  const $=id=>document.getElementById(id),form=$("rv-form"),list=$("rv-list"),sentinel=$("rv-next"),submit=form.querySelector("button[type=submit]");
@@ -763,12 +781,17 @@ $$('.service-grid .service').forEach((card,i)=>card.append(arrowButton('a2d-card
      try{update(await api("remove",{receipt}));if(!liked){try{localStorage.removeItem(storageKey)}catch{}receipt="";setStatus("Votre soutien a été retiré.")}}catch(e){if(await reconcile()&&!liked)setStatus("Votre soutien a été retiré.");else setStatus(e.message)}finally{finish()}
      return;
    }
+   let n=null;
    try{
      if(!receipt){receipt=newReceipt();try{writeReceipt(receipt)}catch(e){receipt="";throw e}}
-     const n=++generation;challenge.hidden=false;setStatus("Vérification anti-robot…");
+     n=++generation;challenge.hidden=false;setStatus("Vérification anti-robot…");
      ts=await a2dLoadTurnstile();if(n!==generation||!busy)return;
      widget=ts.render("#support-turnstile",{sitekey,action:"a2d_support",size:"flexible",callback:token=>submit(token,n),"expired-callback":()=>{if(n===generation){finish();setStatus("Vérification expirée. Réessayez.")}},"error-callback":()=>{if(n===generation){finish();setStatus("Vérification indisponible. Réessayez ou partagez le site.")}}});
-   }catch(e){finish();setStatus(e.message)}
+   }catch(e){
+     if(n!==null&&(n!==generation||!busy))return;
+     finish();
+     setStatus(n===null?"Impossible de mémoriser le soutien dans ce navigateur.":"Protection anti-robot indisponible. Réessayez ou partagez le site.");
+   }
  }
  btn.addEventListener("click",onLike);
  $("support-cancel").addEventListener("click",()=>{finish();setStatus("Soutien annulé. Vous pouvez toujours partager le site.")});
