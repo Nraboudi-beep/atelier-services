@@ -15,8 +15,8 @@ function validateReview(data,now){
  const day=Date.parse(experienceDate+"T00:00:00Z");
  if(!Number.isFinite(day)||new Date(day).toISOString().slice(0,10)!==experienceDate||day>now*1000||day<now*1000-366*86400000)return null;
  if(typeof data.comment!=="string"||typeof data.nickname!=="string")return null;
- const nickname=data.nickname.trim()||"Anonyme",comment=data.comment.trim();
- if(nickname.length>40||comment.length<3||comment.length>1000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(nickname+comment))return null;
+ const nickname=data.nickname.trim(),comment=data.comment.trim();
+ if(!nickname||nickname.length>40||comment.length<3||comment.length>1000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(nickname+comment))return null;
  return {category,rating,experienceDate,token,nickname,comment};
 }
 function receiptValid(s){return typeof s==="string"&&/^[a-f0-9]{64}$/.test(s)}
@@ -56,7 +56,7 @@ async function routeReview(req,svc){
  }
  if(path==="/api/avis/submit"&&method==="POST"){
    const review=validateReview(await req.read(),now);
-   if(!review)return fail(400,"Vérifiez la note, la date, le commentaire et votre accord.");
+   if(!review)return fail(400,"Vérifiez votre nom ou pseudonyme, la note, la date et le commentaire.");
    if(!await svc.verify(review.token,req.ip))return fail(403,"Vérification anti-robot refusée. Réessayez.");
    if(!req.ip||!await svc.allowSubmission(req.ip,now))return fail(429,"Limite de dépôts atteinte. Réessayez plus tard.");
    const receipt=svc.random(32),id=svc.random(16);

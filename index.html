@@ -454,7 +454,7 @@
           <h2 id="a2d-feedback-title">Les avis de notre communauté</h2>
           <p>Vous découvrez notre site ? Évaluez sa présentation, sa navigation ou son concept, même sans avoir commandé de prestation. Vous avez bénéficié d’une intervention ? Partagez votre expérience réelle, positive ou négative.</p>
           <div class="a2d-review-public">
-            <h3>Consulter les avis publics</h3>
+            <h3>Consulter les avis</h3>
             <label for="rv-category">Catégorie</label>
             <select id="rv-category" disabled><option value="site">Concept et site Internet</option><option value="service">Prestations techniques</option></select>
             <p id="rv-summary" role="status">Vérification de la disponibilité des avis…</p>
@@ -469,26 +469,26 @@
           </div>
         </div>
         <div class="a2d-feedback-panel">
-          <h3>Donnez-nous votre avis public</h3>
-          <p>Votre avis sera visible par tous après modération. Aucun compte n’est nécessaire.</p>
+          <h3>Donnez-nous votre avis</h3>
+          <p>Partagez votre expérience avec notre communauté.</p>
           <form id="rv-form" class="a2d-feedback-form">
             <label for="rv-form-category">Que souhaitez-vous évaluer ?</label>
             <select id="rv-form-category" name="category" required><option value="site">Le concept et la présentation du site</option><option value="service">Une prestation réellement effectuée</option></select>
-            <label for="rv-nickname">Votre pseudonyme (facultatif)</label>
-            <input id="rv-nickname" name="nickname" maxlength="40" placeholder="Anonyme">
+            <label for="rv-nickname">Votre nom ou pseudonyme</label>
+            <input id="rv-nickname" name="nickname" maxlength="40" required placeholder="Votre nom ou pseudonyme">
             <fieldset class="a2d-rating"><legend>Votre note sur 5</legend><div class="a2d-rating-options"><label class="a2d-rating-option"><input type="radio" name="rating" value="1" required><span><b aria-hidden="true">★</b><small>1/5</small></span><span class="a2d-rating-sr">1 sur 5</span></label><label class="a2d-rating-option"><input type="radio" name="rating" value="2" required><span><b aria-hidden="true">★</b><small>2/5</small></span><span class="a2d-rating-sr">2 sur 5</span></label><label class="a2d-rating-option"><input type="radio" name="rating" value="3" required><span><b aria-hidden="true">★</b><small>3/5</small></span><span class="a2d-rating-sr">3 sur 5</span></label><label class="a2d-rating-option"><input type="radio" name="rating" value="4" required><span><b aria-hidden="true">★</b><small>4/5</small></span><span class="a2d-rating-sr">4 sur 5</span></label><label class="a2d-rating-option"><input type="radio" name="rating" value="5" required><span><b aria-hidden="true">★</b><small>5/5</small></span><span class="a2d-rating-sr">5 sur 5</span></label></div></fieldset>
             <label for="rv-date">Date de votre expérience</label>
             <input id="rv-date" type="date" name="experienceDate" required>
-            <label for="rv-comment">Votre commentaire public</label>
+            <label for="rv-comment">Votre commentaire</label>
             <textarea id="rv-comment" name="comment" rows="4" minlength="3" maxlength="1000" required placeholder="Partagez votre expérience…" aria-describedby="rv-public-notice"></textarea>
-            <p id="rv-public-notice" class="a2d-feedback-privacy">En cliquant sur « Déposer mon avis public », vous demandez la publication de votre pseudonyme (ou Anonyme), de votre note, de votre commentaire et de la date de votre expérience. N’indiquez aucune donnée confidentielle. Seuls les avis portant sur une expérience réelle sont acceptés.</p>
+            <p id="rv-public-notice" class="a2d-feedback-privacy">Votre avis sera publié après modération. N’indiquez aucune donnée confidentielle.</p>
             <details><summary>Règles de publication et confidentialité</summary><p class="a2d-feedback-privacy">Les avis sont modérés indépendamment de leur note, dans un délai maximal de 30 jours, et conservés au maximum 365 jours après leur dépôt. Ils sont classés du plus récemment publié au plus ancien. Les expériences sont déclarées par leurs auteurs et ne sont pas systématiquement vérifiées. La protection anti-robot est assurée par Cloudflare Turnstile et une empreinte temporaire de l’adresse IP, supprimée par le nettoyage quotidien après expiration. Vous pouvez suivre ou retirer votre avis avec le code confidentiel délivré après le dépôt. Contact : <a href="mailto:contact@atelierdedemain.fr">contact@atelierdedemain.fr</a>.</p></details>
             <div id="rv-turnstile"></div>
             <p id="rv-availability" role="status">Vérification du service d’avis…</p>
-            <button type="submit" class="button primary" disabled>Déposer mon avis public</button>
+            <button type="submit" class="button primary" disabled>Publier mon avis</button>
             <p class="a2d-feedback-state" id="rv-result" role="status" aria-live="polite"></p>
           </form>
-          <noscript><p>JavaScript est nécessaire pour déposer et consulter les avis publics.</p></noscript>
+          <noscript><p>JavaScript est nécessaire pour déposer et consulter les avis.</p></noscript>
           <p class="a2d-feedback-privacy">Pour une demande de dépannage ou un échange confidentiel, <a href="#contact">contactez-nous directement</a>.</p>
         </div>
       </div>
@@ -508,7 +508,7 @@
           <details><summary>Comment connaître le prix et le délai ?</summary><p>Le coût et le délai dépendent du diagnostic, du déplacement, des éventuelles pièces et de la nature du projet. Demandez une proposition avant de prendre une décision.</p></details>
           <details><summary>Travaillez-vous aussi avec les entreprises ?</summary><p>Oui. Nous étudions les demandes des commerçants, artisans, indépendants et entreprises : assistance informatique, réseaux, équipements et solutions numériques.</p></details>
           <details><summary>Puis-je donner mon avis sans être client ?</summary><p>Oui, pour la présentation, le concept ou la navigation du site. Utilisez le formulaire « Votre avis ». Les avis sur une prestation doivent décrire une intervention réellement vécue.</p></details>
-          <details><summary>Mes données sont-elles nécessaires ?</summary><p>Ne communiquez pas vos mots de passe ni de documents confidentiels dans un avis public. Le pseudonyme est facultatif. Votre note, votre commentaire et les dates seront publics après modération ; un code confidentiel permet de suivre ou retirer votre avis.</p></details>
+          <details><summary>Mes données sont-elles nécessaires ?</summary><p>Un nom ou pseudonyme est nécessaire. Ne communiquez aucune donnée confidentielle. Un code de suivi permet de consulter ou retirer votre avis.</p></details>
         </div>
       </div>
     </section>
@@ -678,13 +678,14 @@ $$('.service-grid .service').forEach((card,i)=>card.append(arrowButton('a2d-card
      if(!token)$("rv-availability").textContent="Terminez la vérification anti-robot pour déposer votre avis.";
    }catch{
      available=false;sync();
-     if(category.disabled)$("rv-summary").textContent="La consultation des avis publics est temporairement indisponible.";
-     $("rv-availability").textContent="Le dépôt d’avis publics est temporairement indisponible. Aucun avis ne sera envoyé.";
+     if(category.disabled)$("rv-summary").textContent="La consultation des avis est temporairement indisponible.";
+     $("rv-availability").textContent="Le dépôt d’avis est temporairement indisponible.";
    }
  }
  category.addEventListener("change",()=>load());more.addEventListener("click",()=>{if(next!==null)load(true)});
  form.addEventListener("submit",async e=>{
    e.preventDefault();if(!available||busy||!token||!form.reportValidity())return;
+   if(!form.elements.nickname.value.trim()){$("rv-result").textContent="Indiquez votre nom ou pseudonyme.";form.elements.nickname.focus();return;}
    busy=true;sync();$("rv-result").textContent="Enregistrement de votre avis…";
    const d=new FormData(form);
    // Le bouton explicite de dépôt public vaut demande de publication.
