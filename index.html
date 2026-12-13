@@ -879,6 +879,7 @@ $$('.service-grid .service').forEach((card,i)=>card.append(arrowButton('a2d-card
 #rs-trip [type=checkbox]{width:19px;height:19px}
 .a2d-catalogue-panel .rs-trigger{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:12px;width:fit-content;background:transparent;color:#fff;border-color:#94afbe}
 .rs-trigger svg{width:20px;height:20px}
+#rs-trip textarea[name="dest"],#rs-trip textarea[name="origin"]{resize:vertical;min-height:68px;line-height:1.35}
 </style>
 <dialog id="rs-trip" aria-labelledby="rs-title">
 <header>Raboudi Services<button type="button" aria-label="Fermer">×</button></header>
@@ -901,9 +902,17 @@ async function request(path,args){
  if(!r.ok)throw Error();
  return r.json();
 }
+async function nearestAddress([lon,lat]){
+ const data=await request('geocodage/reverse',{lon,lat,index:'address',limit:'1'});
+ const f=data.features?.[0],p=f?.properties;
+ if(p?.type!=='housenumber'||!p.label||!p.postcode||!p.city||!p.housenumber)throw Error();
+ const [x,y]=f.geometry.coordinates;
+ const meters=111320*Math.hypot((x-lon)*Math.cos(lat*Math.PI/180),y-lat);
+ if(!Number.isFinite(meters)||meters>90)throw Error();
+ return p.label;
+}
 async function point(value){
- const pair=coords(value);
- if(pair)return {xy:pair,label:value};
+ if(coords(value))throw Error();
  const data=await request('geocodage/search',{q:value,index:'address',limit:'1'});
  const f=data.features?.[0],p=f?.properties;
  if(!p||p.type!=='housenumber'||!(p.score>=.65)||!coords(f.geometry.coordinates.slice().reverse().join(',')))throw Error();
@@ -919,44 +928,78 @@ function openTrip(pro=false,destination='',detail=''){
  if(pane.open)return;
  let seq=++generation;
  form.innerHTML='<h2 id="rs-title">'+(pro?'Frais de déplacement':'Où faut-il intervenir ?')+'</h2>'+
- (pro?'<p>Départ depuis Paris 19ᵉ ou une autre adresse. Utilisez le GPS uniquement si vous êtes au point de départ.</p><label>Départ<input name="origin" maxlength="160" placeholder="Numéro, rue, code postal, ville" required></label>':'<p>Après votre panier, partagez le lieu d’intervention pour connaître les frais de déplacement avant le devis.</p>')+
- '<button type="button" id="rs-gps">⌖ Utiliser ma position actuelle</button><small id="rs-state" role="status">'+(pro?'Ou saisissez votre adresse de départ.':'Si vous êtes ailleurs, indiquez directement l’adresse du rendez-vous.')+'</small>'+
- '<label>Lieu d’intervention<input name="dest" maxlength="160" required placeholder="Numéro, rue, code postal, ville"></label>'+
+ (pro?'<p>Départ depuis Paris 19ᵉ ou une autre adresse. Utilisez le GPS uniquement si vous êtes au point de départ.</p><label>Départ<textarea rows="2" name="origin" maxlength="160" placeholder="Numéro, rue, code postal, ville" required></textarea></label>':'<p>Après votre panier, partagez le lieu d’intervention pour connaître les frais de déplacement avant le devis.</p>')+
+ '<button type="button" id="rs-gps">⌖ Trouver mon adresse</button><small>Le GPS transmet votre position à l’IGN pour trouver l’adresse la plus proche.</small><small id="rs-state" role="status">'+(pro?'Ou saisissez votre adresse de départ.':'Si vous êtes ailleurs, indiquez directement l’adresse du rendez-vous.')+'</small>'+
+ '<label>Lieu d’intervention<textarea rows="2" name="dest" maxlength="160" required placeholder="Numéro, rue, code postal, ville"></textarea></label>'+
  (pro?'<label>Tarif en € / km<input name="rate" inputmode="decimal" required placeholder="Votre tarif"></label><label>Trajet facturé<select name="way" required><option value="">Choisir le trajet</option><option value="one">Aller simple</option><option value="both">Aller-retour</option></select></label><label class="rs-save"><input type="checkbox" name="save">Mémoriser départ et tarif sur cet appareil</label><button type="button" id="rs-settings">Enregistrer mes réglages sans calculer</button><small>Les réglages enregistrés sont accessibles dans ce navigateur. Le calcul transmet les lieux à l’IGN. Trajet routier en voiture, hors péages. Vérifiez les adresses avant le devis.</small>':'<label>Appareil, panne ou question<textarea name="details" maxlength="800" rows="3" required placeholder="Modèle et explication de votre demande"></textarea></label><small>En continuant, le lieu et votre demande seront transmis à WhatsApp pour préparer le message à Raboudi Services. Le lieu sera utilisé avec l’IGN pour calculer le trajet. Ajoutez la photo de l’appareil avec le trombone dans la discussion, puis envoyez.</small>')+
  '<output aria-live="polite"></output><button type="submit">'+(pro?'Calculer le déplacement':'Continuer sur WhatsApp')+'</button>';
  const field=n=>form.elements.namedItem(n),dest=field('dest'),origin=field('origin'),gps=form.querySelector('#rs-gps'),state=form.querySelector('#rs-state'),out=form.querySelector('output'),submit=form.querySelector('[type=submit]');
- dest.value=destination;
+ const legacyDest=coords(destination);
+ dest.value=legacyDest?'':destination;
+ let legacyStart=null;
  if(!pro)field('details').value=detail;
  if(pro){
-  try{const saved=JSON.parse(localStorage.getItem(key));if(saved){origin.value=saved.origin;field('rate').value=saved.rate;field('way').value=saved.way;field('save').checked=true}}catch{}
+  try{const saved=JSON.parse(localStorage.getItem(key));if(saved){legacyStart=coords(String(saved.origin||''));origin.value=legacyStart?'':saved.origin||'';field('rate').value=saved.rate;field('way').value=saved.way;field('save').checked=true}}catch{}
   form.querySelector('#rs-settings').onclick=()=>{
    const rate=field('rate').value.trim().replace(',','.'),way=field('way').value;
-   if(!origin.value.trim()||!/^\d{1,4}(?:\.\d{1,2})?$/.test(rate)||!way){out.textContent='Renseignez le départ, le tarif et le trajet.';return}
+   if(!origin.value.trim()||coords(origin.value)||!/^\d{1,4}(?:\.\d{1,2})?$/.test(rate)||!way){out.textContent='Renseignez le départ, le tarif et le trajet.';return}
    try{localStorage.setItem(key,JSON.stringify({origin:origin.value.trim(),rate,way}));field('save').checked=true;out.textContent='Réglages enregistrés dans ce navigateur.'}catch{out.textContent='Enregistrement local indisponible.'}
   };
   field('save').onchange=()=>{if(!field('save').checked)try{localStorage.removeItem(key)}catch{}};
  }
  const target=pro?origin:dest;
  let ticket=0;
- form.oninput=e=>{ticket++;submit.disabled=false;out.textContent='';if(e.target===target){state.textContent='';gps.disabled=false}};
- gps.onclick=()=>{
-  const then=target.value;
-  gps.disabled=true;state.textContent='Localisation en cours…';
-  const finish=text=>{gps.disabled=false;state.textContent=text};
-  const fail=()=>finish('GPS indisponible. Saisissez une adresse complète.');
+ const jobs=new Map();
+ function refresh(){
+  gps.disabled=jobs.has(target);
+  submit.disabled=jobs.size>0;
+  if(pro)form.querySelector('#rs-settings').disabled=jobs.has(origin);
+ }
+ form.oninput=e=>{
+  ticket++;out.textContent='';
+  if(e.target===target||e.target===dest){jobs.delete(e.target);state.textContent=''}
+  refresh();
+ };
+ async function resolveAddress(input,locate){
+  const job=Symbol();
+  jobs.set(input,job);ticket++;out.textContent='';refresh();
+  const current=()=>seq===generation&&pane.open&&jobs.get(input)===job;
+  state.textContent='Recherche de l’adresse…';
+  input.value='';
+  try{
+   const xy=await locate();
+   if(!current())return;
+   const label=await nearestAddress(xy);
+   if(!current())return;
+   input.value=label;
+   if(input===origin&&legacyStart&&field('save').checked){
+    try{const saved=JSON.parse(localStorage.getItem(key));if(saved&&coords(saved.origin))localStorage.setItem(key,JSON.stringify({...saved,origin:label}))}catch{}
+   }
+   state.textContent='Adresse proposée. Vérifiez le numéro et la rue, puis corrigez si nécessaire.';
+  }catch(err){
+   if(current())state.textContent=err?.message==='GPS'?'GPS indisponible ou imprécis. Saisissez votre adresse complète.':'Adresse introuvable. Saisissez le numéro, la rue, le code postal et la ville.';
+  }finally{if(current()){jobs.delete(input);refresh()}}
+ }
+ gps.onclick=()=>resolveAddress(target,()=>new Promise((resolve,reject)=>{
+  const fail=()=>reject(Error('GPS'));
   if(!navigator.geolocation)return fail();
   navigator.geolocation.getCurrentPosition(({coords:c})=>{
-   if(seq!==generation||!pane.open||then!==target.value)return;
-   if(c.accuracy>150)return finish('Position trop imprécise. Indiquez une adresse complète.');
-   ticket++;submit.disabled=false;out.textContent='';
-   target.value=c.latitude.toFixed(5)+','+c.longitude.toFixed(5);
-   finish('Position obtenue à ± '+Math.ceil(c.accuracy)+' m. Vérifiez que vous êtes sur place.');
+   if(c.accuracy>150)return fail();
+   resolve([c.longitude,c.latitude]);
   },fail,{enableHighAccuracy:true,timeout:12000,maximumAge:0});
- };
+ }));
+ for(const input of [origin,dest].filter(Boolean)){
+  input.onchange=()=>{const xy=coords(input.value);if(xy)resolveAddress(input,()=>xy)};
+ }
  form.onsubmit=async e=>{
   e.preventDefault();
   const address=dest.value.trim();
-  if(!coords(address)&&address.length<8){out.textContent='Indiquez le numéro, la rue et la ville.';return}
+  if(jobs.size)return;
+  for(const input of [origin,dest].filter(Boolean)){
+   const xy=coords(input.value);
+   if(xy){await resolveAddress(input,()=>xy);return}
+  }
+  if(address.length<8){out.textContent='Indiquez le numéro, la rue et la ville.';return}
   if(!pro){
    const note=field('details').value.trim();
    if(!note){out.textContent='Précisez votre demande.';return}
@@ -980,6 +1023,8 @@ function openTrip(pro=false,destination='',detail=''){
   finally{if(job===ticket)submit.disabled=false}
  };
  pane.showModal();pane.scrollTop=0;
+ if(legacyStart)resolveAddress(origin,()=>legacyStart);
+ if(legacyDest)resolveAddress(dest,()=>legacyDest);
 }
 document.addEventListener('rs-visit',e=>openTrip(false,'',e.detail));
 document.querySelector('.rs-trigger').onclick=()=>openTrip();
