@@ -1,0 +1,8 @@
+{
+  "name": "raboudi-services",
+  "private": true,
+  "dependencies": {
+    "@simplewebauthn/server": "13.3.3",
+    "qrcode-generator": "1.4.4"
+  }
+}
