@@ -231,6 +231,9 @@ export {validateReview,routeReview,createStore};
 export default {
  async fetch(request,env){
    const url=new URL(request.url);
+   if(['/admin','/admin/',rsBase].includes(url.pathname)||url.pathname.startsWith(rsBase+'/')){
+     try{return await rsHandle(request,env,url)}catch{return response(503,{error:'Service temporairement indisponible.'})}
+   }
    if(!url.pathname.startsWith("/api/avis/"))return env.ASSETS.fetch(request);
    if(url.hostname!==HOST)return response(404,{error:"Route indisponible sur ce domaine."});
    try{
@@ -291,3 +294,293 @@ export default {
  },
  async scheduled(_event,env){const now=Math.floor(Date.now()/1000);if(ready(env))await createStore(env.REVIEWS_DB).cleanup(now);if(supportReady(env)){await supportStore(env.REVIEWS_DB).cleanup(now);const r=await env.REVIEWS_DB.prepare("DELETE FROM review_limits WHERE expires_at<=?").bind(now).run();if(!r.success)throw Error("Limit cleanup failed");}}
 };
+
+
+// Raboudi Services — gestion mobile. Aucun accès à la plateforme OVH.
+const rsBase='/api/avis/espace';
+const rsSteps=['Demande','Devis envoyé','Confirmée','En route','En cours','Terminée','Annulée','SAV'];
+const rsSchema=[
+ 'CREATE TABLE IF NOT EXISTS rs_sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL, seen INTEGER NOT NULL)',
+ 'CREATE TABLE IF NOT EXISTS rs_attempts (id TEXT PRIMARY KEY, n INTEGER NOT NULL, expires INTEGER NOT NULL)',
+ 'CREATE TABLE IF NOT EXISTS rs_records (id TEXT PRIMARY KEY, kind TEXT NOT NULL, data TEXT NOT NULL, rev INTEGER NOT NULL, updated INTEGER NOT NULL)',
+];
+function rsPage(privateView){
+ const nonce=random(18);
+ const headers={'Content-Type':'text/html;charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','X-Robots-Tag':'noindex,nofollow','Referrer-Policy':'no-referrer','Permissions-Policy':'geolocation=(self), camera=(), microphone=()',
+ 'Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self' https://data.geopf.fr; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'"};
+ return new Response(rsShell.replaceAll('NONCE_VALUE',nonce).replace('SCRIPT_SLOT',()=>privateView?rsApp:rsLogin),{headers});
+}
+function rsRecord(kind,d){
+ if(!d||typeof d!=='object'||Array.isArray(d))return null;
+ const str=(s,max=160)=>typeof s==='string'&&s.trim().length<=max?s.trim():null;
+ const money=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000000;
+ const phone=s=>typeof s==='string'&&/^\+?[0-9]{8,15}$/.test(s);
+ if(kind==='client'&&str(d.name,80)&&phone(d.phone)&&str(d.address)!==null&&str(d.note,500)!==null)
+  return {name:d.name.trim(),phone:d.phone,address:d.address.trim(),note:d.note.trim()};
+ if(kind==='settings'&&str(d.name,80)&&phone(d.phone)&&str(d.origin)!==null&&money(d.rate)&&['one','both'].includes(d.way))
+  return {name:d.name.trim(),phone:d.phone,origin:d.origin.trim(),rate:d.rate,way:d.way};
+ if(kind==='order'&&typeof d.client==='string'&&/^[a-f0-9]{32}$/.test(d.client)&&str(d.title,100)&&str(d.address)!==null&&str(d.note,800)!==null&&rsSteps.includes(d.status)&&money(d.price)&&money(d.travel)&&typeof d.paid==='boolean'&&typeof d.when==='string'&&(!d.when||(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(d.when)&&Number.isFinite(Date.parse(d.when))))&&typeof d.invited==='boolean')
+  return {client:d.client,title:d.title.trim(),address:d.address.trim(),status:d.status,when:d.when,price:d.price,travel:d.travel,paid:d.paid,invited:d.invited,note:d.note.trim()};
+ return null;
+}
+async function rsHandle(request,env,url){
+ const page=['/admin','/admin/',rsBase,rsBase+'/'].includes(url.pathname);
+ const get=request.method==='GET',op=url.pathname.slice(rsBase.length+1),fail=(s,error)=>response(s,{error});
+ if(url.hostname!==HOST||url.protocol!=='https:')return fail(404,'Domaine inconnu.');
+ if(get&&op==='manifest.webmanifest')return new Response(JSON.stringify({name:'Raboudi Services',short_name:'Raboudi',start_url:rsBase+'/',scope:rsBase+'/',display:'standalone',background_color:'#f1f5f8',theme_color:'#10293f',icons:[{src:rsBase+'/icon.svg',sizes:'any',type:'image/svg+xml',purpose:'any'}]}),{headers:{'Content-Type':'application/manifest+json'}});
+ if(get&&op==='icon.svg')return new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#10293f"/><path d="M46 145V48h43a31 31 0 0 1 0 62H48m41 0 34 35" stroke="white" fill="none" stroke-width="19"/><circle cx="144" cy="50" r="15" fill="#65e4bf"/></svg>',{headers:{'Content-Type':'image/svg+xml'}});
+ if(!get&&(request.method!=='POST'||request.headers.get('Origin')!==url.origin||request.headers.get('X-RS')!=='1'||!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||'')))return fail(403,'Requête refusée.');
+ const secret=env.RS_ADMIN_KEY,db=env.REVIEWS_DB;
+ const enabled=db&&typeof secret==='string'&&secret.trim().length>=32&&secret.length<=128&&secret!==env.REVIEWS_ADMIN_TOKEN;
+ const token=(request.headers.get('cookie')||'').match(/(?:^|;\s*)__Host-rs=([a-f0-9]{64})(?:;|$)/)?.[1];
+ if(page&&get&&(!enabled||!token))return rsPage(false);
+ if(!enabled)return fail(503,'Accès verrouillé. Configurez le secret RS_ADMIN_KEY dans Cloudflare (32 à 128 caractères distinct du jeton des avis).');
+ const now=Math.floor(Date.now()/1000);
+ const q=(sql,...args)=>args.length?db.prepare(sql).bind(...args):db.prepare(sql);
+ const cookie=(v,age)=>{const r=response(200,{ok:true});r.headers.set('Set-Cookie','__Host-rs='+v+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='+age);return r};
+ const digest=v=>hash('rs-session:'+secret+':'+v);
+ if(!get&&op==='login'){
+  await db.batch(rsSchema.map(sql=>q(sql)));
+  const ip=request.headers.get('CF-Connecting-IP')||'local';
+  const bucket=await hash(secret+':login:'+ip+':'+Math.floor(now/900));
+  const attempts=await q('INSERT INTO rs_attempts VALUES (?,1,?) ON CONFLICT(id) DO UPDATE SET n=n+1 RETURNING n',bucket,now+1800).first();
+  if(!attempts||attempts.n>8)return fail(429,'Réessayez dans 15 minutes.');
+  const d=await readJson(request);
+  if(!await secretEquals(d?.key,secret))return fail(401,'Clé incorrecte.');
+  const v=random(32);
+  await db.batch([q('DELETE FROM rs_attempts WHERE id=? OR expires<=?',bucket,now),q('DELETE FROM rs_sessions WHERE expires<=? OR seen<=?',now,now-1800),q('INSERT INTO rs_sessions VALUES (?,?,?)',await digest(v),now+28800,now)]);
+  return cookie(v,28800);
+ }
+ if(!token)return fail(401,'Connexion requise.');
+ const sid=await digest(token);
+ if(!get&&op==='logout'){await q('DELETE FROM rs_sessions WHERE id=?',sid).run();return cookie('',0)}
+ const session=await q('SELECT seen FROM rs_sessions WHERE id=? AND expires>? AND seen>?',sid,now,now-1800).first();
+ if(!session)return page&&get?rsPage(false):fail(401,'Session expirée.');
+ if(now-session.seen>=60)await q('UPDATE rs_sessions SET seen=? WHERE id=?',now,sid).run();
+ if(page&&get)return rsPage(true);
+ if(get&&op==='records'){
+  const cursor=url.searchParams.get('after')||'';
+  const rows=(await q('SELECT * FROM rs_records WHERE id>? ORDER BY id LIMIT 151',cursor).all()).results;
+  return response(200,{rows:rows.slice(0,150).map(r=>({...r,data:JSON.parse(r.data)})),next:rows.length>150?rows[149].id:null,steps:rsSteps});
+ }
+ if(!get&&op==='save'){
+  const d=await readJson(request),value=rsRecord(d?.kind,d?.data);
+  if(!value||!Number.isSafeInteger(d.rev)||d.rev<0||!(d.kind==='settings'?d.id==='settings':typeof d.id==='string'&&/^[a-f0-9]{32}$/.test(d.id)))return fail(400,'Champs invalides. Vérifiez le téléphone, les montants et la date.');
+  if(d.kind==='order'&&!await q("SELECT id FROM rs_records WHERE kind='client' AND id=?",value.client).first())return fail(400,'Client introuvable.');
+  const result=d.rev===0?await q('INSERT OR IGNORE INTO rs_records VALUES (?,?,?,1,?)',d.id,d.kind,JSON.stringify(value),now).run():await q('UPDATE rs_records SET data=?,rev=rev+1,updated=? WHERE id=? AND kind=? AND rev=?',JSON.stringify(value),now,d.id,d.kind,d.rev).run();
+  if(result.meta.changes!==1)return fail(409,'Modification concurrente. Rechargez avant de réessayer.');
+  return response(200,{id:d.id});
+ }
+ if((get&&['summary','list'].includes(op))||(!get&&op==='moderate')){
+  const result=await routeReview({path:'/api/avis/admin/'+op,method:request.method,origin:request.headers.get('Origin'),expectedOrigin:url.origin,read:()=>readJson(request),query:Object.fromEntries(url.searchParams)},{ready:ready(env),authorized:async()=>!!session,now:()=>now,store:createStore(db),reasons});
+  return response(result.status,{...result.body,...(op==='list'?{reasons}:{})});
+ }
+ return fail(404,'Action inconnue.');
+}
+
+const rsShell=String.raw`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#10293f"><title>Raboudi Services · Gestion</title><link rel="manifest" href="/api/avis/espace/manifest.webmanifest"><link rel="icon" href="/api/avis/espace/icon.svg">
+<style nonce="NONCE_VALUE">
+*{box-sizing:border-box}body{margin:0;color:#122d42;background:#f1f5f8;font:16px/1.45 system-ui,sans-serif;overflow-wrap:anywhere}header{background:#10293f;color:white}header div,main,nav{max-width:730px;margin:auto;padding:16px}header div,.line{display:flex;align-items:center;gap:12px}header div{font-weight:750}header img{width:37px;border:1px solid #ffffff36;border-radius:11px}header button{margin-left:auto;background:#ffffff16;color:white;font-size:13px;padding:8px 13px}main{padding-bottom:120px}h1,h2,p{margin:0 0 12px}h1{font-size:clamp(25px,5vw,32px);letter-spacing:-.04em}h2{font-size:18px}small,p{color:#53697a;font-size:14px}small{display:block}button,a,input,select,textarea{font:inherit;border:0;border-radius:13px;padding:12px;min-height:46px;color:inherit;min-width:0}button,a{cursor:pointer;background:#e6eff4;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-weight:650;font-size:15px}button:disabled{opacity:.55}button:active,a:active{transform:scale(.98)}:focus-visible{outline:3px solid #148c79;outline-offset:2px}.go{background:#087463;color:white}.wide,input,textarea,select{width:100%}input,textarea,select{border:1px solid #cbd9df;background:#fafcfd;margin-top:5px;font-weight:400;font-size:16px}label{display:block;font-size:14px;font-weight:650}input[type=checkbox]{width:22px;min-height:22px;accent-color:#087463;vertical-align:middle;margin:0 8px 0 0}textarea{resize:vertical}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stack,form{display:grid;gap:14px;grid-template-columns:100%}section,.card{background:white;border:1px solid #dfe8ec;border-radius:20px;padding:18px;box-shadow:0 4px 14px #10304c05}.hero{background:linear-gradient(120deg,#10293f,#154d56);color:white}.hero small{color:#bcf4e3}.big{font-size:28px;letter-spacing:-.04em}b{display:block}article{padding:10px 0}.card{width:100%;text-align:left;justify-content:space-between;gap:10px}.pill{background:#dcf6ec;color:#095f54;font-size:12px;padding:5px 9px;border-radius:20px;white-space:nowrap}nav{display:flex;position:fixed;bottom:0;left:0;right:0;border:1px solid #dfe8ec;background:white;padding:7px 4px calc(7px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;box-shadow:0 -8px 32px #10293f0a}nav button{flex:1;background:none;display:grid;justify-items:center;gap:3px;padding:7px 0;color:#506879;font-size:12px}nav button.on{background:#dcf6ec;color:#065f54}svg{width:22px;height:22px}#msg:not(:empty){position:sticky;top:8px;background:#fff2cf;color:#654417;border:1px solid #e7cc88;border-radius:14px;padding:12px;margin-bottom:12px;z-index:2}.login{max-width:412px;margin:9vh auto 0;padding:24px}.tag{color:#087463;font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}.result{padding:13px;border-radius:13px;background:#dcf6ec;color:#095f54}.result:empty{display:none}.line>*{flex:1}
+</style></head><body><header><div><img alt="" src="/api/avis/espace/icon.svg">Raboudi Services</div></header><main><div id="msg" role="status"></div><div id="view" class="stack">Chargement…</div></main><script nonce="NONCE_VALUE">SCRIPT_SLOT</script></body></html>
+`;
+const rsLogin=String.raw`'use strict';
+const $=s=>document.querySelector(s), view=$('#view'), msg=$('#msg');
+async function api(path,body){
+ const res=await fetch('/api/avis/espace/'+path,{method:body?'POST':'GET',cache:'no-store',headers:{'Content-Type':'application/json','X-RS':'1'},body:JSON.stringify(body)});
+ if(res.status===401&&path!=='login'){view.replaceChildren();location.reload();throw Error('Session expirée.')}
+ const data=await res.json();
+ if(!res.ok)throw Error(data.error||'Opération impossible.');
+ return data;
+}
+addEventListener('pagehide',()=>{view.replaceChildren();msg.textContent=''});
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+view.innerHTML='<section class="login"><div class="tag">Espace privé</div><h1>Connexion</h1><p>Gérez vos interventions et vos déplacements.</p><form method="post"><label>Clé administrateur<input name="key" type="password" autocomplete="current-password" maxlength="128" required></label><button class="go">Se connecter →</button><small>La session se verrouille après 30 minutes d’inactivité.</small></form></section>';
+$('form').onsubmit=async e=>{
+ e.preventDefault();$('button').disabled=true;
+ try{await api('login',{key:$('input').value});location.reload()}
+ catch(err){msg.textContent=err.message;$('button').disabled=false}
+};
+`;
+const rsApp=String.raw`'use strict';
+const $=s=>document.querySelector(s), view=$('#view'), msg=$('#msg');
+async function api(path,body){
+ const res=await fetch('/api/avis/espace/'+path,{method:body?'POST':'GET',cache:'no-store',headers:{'Content-Type':'application/json','X-RS':'1'},body:JSON.stringify(body)});
+ if(res.status===401&&path!=='login'){view.replaceChildren();location.reload();throw Error('Session expirée.')}
+ const data=await res.json();
+ if(!res.ok)throw Error(data.error||'Opération impossible.');
+ return data;
+}
+addEventListener('pagehide',()=>{view.replaceChildren();msg.textContent=''});
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+function coords(value){
+ const pair=value.trim().match(/^(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)$/);
+ if(!pair||Math.abs(+pair[1])>90||Math.abs(+pair[2])>180)return null;
+ return [Number(pair[2]),Number(pair[1])];
+}
+async function request(path,args){
+ const r=await fetch('https://data.geopf.fr/'+path+'?'+new URLSearchParams(args),{signal:AbortSignal.timeout(14000),referrerPolicy:'no-referrer',credentials:'omit',cache:'no-store'});
+ if(!r.ok)throw Error();
+ return r.json();
+}
+async function nearestAddress([lon,lat]){
+ const data=await request('geocodage/reverse',{lon,lat,index:'address',limit:'1'});
+ const f=data.features?.[0],p=f?.properties;
+ if(p?.type!=='housenumber'||!p.label||!p.postcode||!p.city||!p.housenumber)throw Error();
+ const [x,y]=f.geometry.coordinates;
+ const meters=111320*Math.hypot((x-lon)*Math.cos(lat*Math.PI/180),y-lat);
+ if(!Number.isFinite(meters)||meters>90)throw Error();
+ return p.label;
+}
+async function point(value){
+ if(coords(value))throw Error();
+ const data=await request('geocodage/search',{q:value,index:'address',limit:'1'});
+ const f=data.features?.[0],p=f?.properties;
+ if(!p||p.type!=='housenumber'||!(p.score>=.65)||!coords(f.geometry.coordinates.slice().reverse().join(',')))throw Error();
+ return {xy:f.geometry.coordinates,label:p.label};
+}
+async function route(start,end){
+ const r=await request('navigation/itineraire',{resource:'bdtopo-osrm',start:start.join(','),end:end.join(','),profile:'car',optimization:'fastest',getSteps:'false',distanceUnit:'meter'});
+ if(!Number.isFinite(r.distance)||r.distance<0||r.distance>1500000||r.distanceUnit&&r.distanceUnit!=='meter')throw Error();
+ return r.distance;
+}
+function total(meters,rate){return Math.round(meters*Math.round(rate*100)/1000)/100}
+let records={},steps=[],clients=[],orders=[],cfg,deadline;
+const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const euro=c=>(c/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+const cents=s=>Math.round(Number(s)*100);
+const button=(a,t,c='')=>'<button type="button" class="'+c+'" data-a="'+a+'">'+t+'</button>';
+const link=(url,t)=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+t+' ↗</a>';
+const field=(k,t,v='',attr='required')=>'<label>'+t+'<input name="'+k+'" value="'+esc(v)+'" '+attr+'></label>';
+const cash=(k,t,v)=>field(k,t,v==null?'':v/100,'type="number" step=".01" min="0" max="1000000" inputmode="decimal" required');
+const select=(k,t,list,v)=>'<label>'+t+'<select name="'+k+'" required>'+list.map(([id,n])=>'<option value="'+esc(id)+'" '+(id===v?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>';
+const check=(k,t,v)=>'<label><input name="'+k+'" type="checkbox" '+(v?'checked':'')+'>'+t+'</label>';
+const addr=(k,t,v)=>field(k,t,v,'maxlength="160" placeholder="N°, rue, code postal, ville"');
+const options=d=>addr('origin','Départ',d.origin)+button('gps','◎ Trouver mon adresse')+'<small>Le GPS transmet votre position à l’IGN. Vérifiez le numéro proposé.</small>'+cash('rate','Tarif en € / km',d.rate)+select('way','Trajet facturé',[['','Choisir'],['one','Aller simple'],['both','Aller-retour']],d.way);
+const menu=[
+ ['home','Accueil','M3 10 12 3 21 10V21H15V14H9V21H3Z'],
+ ['orders','Dossiers','M2 5H10L12 8H22V20H2Z'],
+ ['clients','Clients','M17 8A5 5 0 1 1 7 8A5 5 0 1 1 17 8M3 21Q3 14 12 14T21 21'],
+ ['trip','Trajet','M19 10Q19 15 12 22Q5 15 5 10A7 7 0 1 1 19 10M14 10A2 2 0 1 1 10 10A2 2 0 1 1 14 10'],
+ ['more','Plus','M4 12h1m6 0h1m6 0h1']];
+$('header div').insertAdjacentHTML('beforeend',button('out','Quitter'));
+document.body.insertAdjacentHTML('beforeend','<nav>'+menu.map(([a,t,p])=>button(a,'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="'+p+'"/></svg>'+t)).join('')+'</nav>');
+async function refresh(){
+ let next='',all=[];
+ do{const result=await api('records?after='+next);steps=result.steps;next=result.next;all.push(...result.rows)}while(next);
+ all.sort((a,b)=>b.updated-a.updated);
+ records=Object.fromEntries(all.map(r=>[r.id,r]));
+ clients=all.filter(r=>r.kind==='client');orders=all.filter(r=>r.kind==='order');
+ cfg=records.settings?.data||{name:'Raboudi Services',phone:'33745560662'};
+ clearTimeout(deadline);deadline=setTimeout(()=>{view.replaceChildren();location.reload()},1800000);
+}
+function show(key,title,html){
+ msg.textContent='';view.innerHTML='<h1>'+esc(title)+'</h1>'+html;
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.a===key));scrollTo(0,0);
+}
+const customer=d=>records[d.client]?.data;
+const stamp=s=>s?s.slice(0,10).split('-').reverse().join('/')+' · '+s.slice(11):'Sans rendez-vous';
+function cards(rows){
+ return rows.map(({id,data:d,kind})=>button(kind+':'+id,'<span>'+esc(d.name||d.title)+'<small>'+esc(d.phone||customer(d)?.name)+'</small>'+(d.title?'<small>'+stamp(d.when)+'</small>':'')+'</span>'+(d.title?'<span class="pill">'+esc(d.status)+'</span>':'→'),'card')).join('')||'<p>Aucun résultat.</p>';
+}
+function home(){
+ const active=orders.filter(r=>!['Terminée','Annulée'].includes(r.data.status));
+ const booked=active.filter(r=>r.data.when).sort((a,b)=>a.data.when.localeCompare(b.data.when));
+ const sum=orders.reduce((s,{data:d})=>s+(d.paid&&d.status!=='Annulée'?d.travel+d.price:0),0);
+ show('home','Tableau de bord','<section class="hero"><small>Encaissements hors annulations · cumul</small><b class="big">'+euro(sum)+'</b><br><div class="grid"><div><b>'+active.length+'</b><small>Dossiers ouverts</small></div><div><b>'+clients.length+'</b><small>Clients</small></div></div></section><div class="grid">'+button('order','+ Dossier','go')+button('client','+ Client')+'</div>'+(!cfg.rate?button('settings','Régler mon tarif kilométrique →'):'')+'<h2>Rendez-vous à suivre</h2>'+(booked.length?cards(booked.slice(0,5)):'<p>Aucune intervention planifiée.</p>')+'<h2>Activité par statut</h2><section>'+steps.map(s=>'<article class="line"><span>'+s+'</span><b>'+orders.filter(r=>r.data.status===s).length+'</b></article>').join('')+'</section>');
+}
+function list(kind){
+ const isOrder=kind==='order',rows=isOrder?orders:clients;
+ show(kind+'s',isOrder?'Dossiers':'Clients',button(kind,isOrder?'+ Nouveau dossier':'+ Nouveau client','go')+'<input type="search" aria-label="Recherche" placeholder="Nom, téléphone, adresse…">'+(isOrder?select('status','Filtrer',[['all','Tous les statuts'],...steps.map(s=>[s,s])]):'')+'<div class="stack" id="rows"></div>');
+ const filter=()=>{$('#rows').innerHTML=cards(rows.filter(({data:d})=>(!isOrder||$('select').value==='all'||d.status===$('select').value)&&[d.name,d.phone,d.title,d.address,customer(d)?.name,customer(d)?.phone].join(' ').toLowerCase().includes($('input').value.trim().toLowerCase())))};
+ $('input').oninput=filter;if(isOrder)$('select').onchange=filter;filter();
+}
+const wa=(phone,text='')=>link('https://wa.me/'+phone.replace(/^\+/,'').replace(/^00/,'').replace(/^0/,'33')+'?text='+encodeURIComponent(text),text?'Préparer la demande d’avis':'WhatsApp');
+function edit(kind,id,client){
+ const r=records[id],d=r?.data||(kind==='settings'?cfg:{}),isOrder=kind==='order',settings=kind==='settings';
+ if(isOrder&&!clients.length){edit('client');msg.textContent='Créez le client pour ouvrir son dossier.';return}
+ const c=customer(d)||records[client]?.data;
+ let html=isOrder?select('client','Client',[['','Choisir un client'],...clients.map(x=>[x.id,x.data.name+' · '+x.data.phone])],d.client||client)+field('title','Prestation',d.title,'maxlength="100" required')+select('status','Étape',steps.map(s=>[s,s]),d.status)+field('when','Rendez-vous',d.when,'type="datetime-local"')+addr('address','Intervention',d.address??c?.address)+button('calc','Calculer avec mon tarif')+'<div class="result" role="status"></div><div class="grid">'+cash('price','Prestation (€)',d.price??0)+cash('travel','Trajet (€)',d.travel??0)+'</div><b id="total"></b>'+check('paid','Paiement reçu',d.paid)+check('invited','Invitation déjà envoyée',d.invited):
+ field('name',settings?'Enseigne':'Nom',d.name,'maxlength="80" required')+field('phone','Téléphone',d.phone,'type="tel" required')+(settings?options(d):addr('address','Adresse',d.address));
+ if(!settings)html+='<label>Notes internes<textarea name="note" maxlength="'+(isOrder?800:500)+'">'+esc(d.note)+'</textarea></label>';
+ const phone=isOrder?c?.phone:d.phone;
+ let extra=r&&!settings&&phone?'<div class="line">'+link('tel:'+phone,'Appeler')+wa(phone)+'</div>':'';
+ if(isOrder&&r&&c&&d.status==='Terminée'&&!d.invited)extra+=wa(c.phone,'Bonjour, merci d’avoir choisi '+cfg.name+' ! Pourriez-vous partager votre expérience sur Trustpilot ? https://fr.trustpilot.com/review/atelier-services.raboudi.workers.dev')+'<small>Après envoi dans WhatsApp, cochez l’invitation puis enregistrez.</small>';
+ if(r&&kind==='client')extra+=button('order::'+id,'+ Dossier pour ce client')+cards(orders.filter(o=>o.data.client===id));
+ show(settings?'more':kind+'s',settings?'Réglages':isOrder?'Intervention':'Fiche client','<form data-kind="'+kind+'" data-id="'+(id||'')+'">'+html+'<button class="go">Enregistrer</button></form>'+extra);
+ if(isOrder){
+ const f=$('form').elements;
+ f.client.onchange=()=>{f.address.value=records[f.client.value]?.data.address||'';f.travel.value=0;f.invited.checked=false};
+ const update=()=>{$('#total').textContent='Total · '+euro(cents(f.price.value)+cents(f.travel.value))};update();
+ $('form').oninput=e=>{if(['address','client'].includes(e.target.name)){f.travel.value=0;$('.result').textContent=''}update()};
+ }
+}
+function trip(){
+ show('trip','Frais de déplacement','<form data-kind="trip">'+options(cfg)+addr('address','Destination ou lien reçu par WhatsApp','')+'<small>Les adresses sont envoyées à l’IGN pour le calcul routier. Ces champs ne modifient pas vos réglages.</small><button class="go">Calculer le trajet</button><div class="result" role="status"></div></form>'+button('settings','Modifier mes réglages'));
+ $('form').oninput=()=>$('.result').textContent='';
+}
+async function calculate(form){
+ const vals=()=>Object.fromEntries(new FormData(form)),d=vals(),panel=form.querySelector('.result');
+ const {origin,rate,way}=form.dataset.kind==='trip'?{...d,rate:cents(d.rate)}:cfg;
+ if(!origin||!rate||!way)throw Error('Indiquez le départ, un tarif positif et le trajet dans vos réglages.');
+ if(!d.address.trim())throw Error('Renseignez l’adresse d’intervention.');
+ panel.textContent='Calcul en cours…';
+ try{
+ let address=d.address.trim();
+ if(address.includes('#trajet='))address=decodeURIComponent(address.split('#trajet=')[1]);
+ const [a,b]=await Promise.all([point(origin),point(address)]);
+ const meters=await route(a.xy,b.xy)+(way==='both'?await route(b.xy,a.xy):0);
+ if(!form.isConnected)return;
+ if(JSON.stringify(d)!==JSON.stringify(vals())){panel.textContent='Données modifiées, relancez le calcul.';return}
+ const cost=Math.round(meters*rate/1000);
+ panel.textContent=a.label+' → '+b.label+' · '+(way==='both'?'Aller-retour':'Aller simple')+' · '+(meters/1000).toFixed(2)+' km · '+euro(cost)+'. Vérifiez les deux adresses.';
+ form.elements.address.value=b.label;
+ if(form.elements.travel){form.elements.travel.value=cost/100;form.elements.travel.dispatchEvent(new Event('input',{bubbles:true}))}
+ }catch{panel.textContent='Calcul impossible. Vérifiez les deux adresses complètes et la connexion à l’IGN.'}
+}
+async function reviews(status='pending',offset=0){
+ const data=await api('list?status='+status+'&offset='+offset);
+ show('more','Avis du site','<div class="line">'+button('reviews:pending','À traiter')+button('reviews:published','Publiés')+button('reviews:rejected','Refusés')+'</div><h2>'+({pending:'À traiter',published:'Publiés',rejected:'Refusés'})[status]+'</h2>'+(data.reviews.map(r=>'<section class="stack"><b>'+esc(r.nickname)+' · '+esc(r.rating)+'/5</b><div>'+esc(r.comment)+'</div>'+(status==='pending'?button('publish:'+r.id,'Publier','go'):'')+(status!=='rejected'?select('reason','Motif de refus',[['','Choisir'],...Object.entries(data.reasons).filter(([k])=>k!=='deadline')])+button('reject:'+r.id,'Refuser'):'')+'</section>').join('')||'<p>Aucun avis.</p>')+(data.next?button('reviews:'+status+':'+data.next,'Suite →'):''));
+}
+async function act(b){
+ const [a,id,arg]=b.dataset.a.split(':');
+ if(a==='out'){await api('logout',{});view.replaceChildren();location.reload();return}
+ if(a==='home'){await refresh();home()}
+ if(a==='orders'||a==='clients')list(a.slice(0,-1));
+ if(a==='order'||a==='client')edit(a,id,arg);
+ if(a==='settings')edit(a,a);
+ if(a==='trip')trip();
+ if(a==='calc')await calculate(b.form);
+ if(a==='gps'){
+ const input=b.form.elements.origin;
+ try{const p=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,{timeout:12000,enableHighAccuracy:true}));
+ input.value=await nearestAddress([p.coords.longitude,p.coords.latitude]);input.dispatchEvent(new Event('input',{bubbles:true}));msg.textContent='Vérifiez le numéro et la rue.'}
+ catch{throw Error('Adresse introuvable. Saisissez votre adresse de départ.')}
+ }
+ if(a==='more')show('more','Mon espace',button('settings','Réglages et tarif')+button('reviews','Modérer les avis du site')+link('https://fr.trustpilot.com/review/atelier-services.raboudi.workers.dev','Voir la fiche Trustpilot')+link('https://businessapp.b2b.trustpilot.com/invitations/invitation-history','Historique Trustpilot')+link('https://atelier-services.raboudi.workers.dev/#intervention','Formulaire client')+'<section><h2>Sur votre téléphone</h2><p>Dans Chrome, ouvrez le menu ⋮ et choisissez « Ajouter à l’écran d’accueil ».</p><small>Les dossiers sont saisis manuellement. Les messages WhatsApp restent dans WhatsApp.</small></section>');
+ if(a==='reviews')await reviews(id,arg);
+ if(a==='publish'||a==='reject'){
+ const reason=b.closest('section').querySelector('select').value;
+ if(a==='reject'&&!reason)throw Error('Choisissez un motif.');
+ if(confirm(a==='publish'?'Publier cet avis sur le site ?':'Refuser cet avis ?')){await api('moderate',{id,action:a,reason});await reviews()}
+ }
+}
+async function save(form){
+ const kind=form.dataset.kind;
+ if(kind==='trip')return calculate(form);
+ const id=form.dataset.id||crypto.randomUUID().replaceAll('-',''),data=Object.fromEntries(new FormData(form));
+ if(data.phone)data.phone=data.phone.replace(/[ .()-]/g,'');
+ if(kind==='order'){data.paid=!!data.paid;data.invited=!!data.invited;data.price=cents(data.price);data.travel=cents(data.travel)}
+ if(kind==='settings'){data.rate=cents(data.rate);if(!data.origin.trim()||!data.rate)throw Error('Adresse de départ et tarif positif requis.')}
+ form.dataset.id=id;
+ await api('save',{kind,id,rev:records[id]?.rev||0,data});
+ await refresh();edit(kind,id);msg.textContent='Enregistré.';
+}
+let busy=false;
+async function run(fn){
+ if(busy)return;busy=true;msg.textContent='';
+ try{await fn()}catch(e){msg.textContent=e.message||'Vérifiez la connexion.'}finally{busy=false}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)run(()=>act(b))});
+document.addEventListener('submit',e=>{e.preventDefault();run(()=>save(e.target))});
+run(async()=>{await refresh();home()});
+`;
