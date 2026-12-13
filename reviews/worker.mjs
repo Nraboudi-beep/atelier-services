@@ -231,7 +231,8 @@ export {validateReview,routeReview,createStore};
 export default {
  async fetch(request,env){
    const url=new URL(request.url);
-   if(['/admin','/admin/',rsBase].includes(url.pathname)||url.pathname.startsWith(rsBase+'/')){
+   if(['/api/avis/espace','/api/avis/espace/'].includes(url.pathname))return Response.redirect(url.origin+'/admin',302);
+   if([rsBase].includes(url.pathname)||url.pathname.startsWith(rsBase+'/')){
      try{return await rsHandle(request,env,url)}catch{return response(503,{error:'Service temporairement indisponible.'})}
    }
    if(!url.pathname.startsWith("/api/avis/"))return env.ASSETS.fetch(request);
@@ -297,7 +298,7 @@ export default {
 
 
 // Raboudi Services — gestion mobile. Aucun accès à la plateforme OVH.
-const rsBase='/api/avis/espace';
+const rsBase='/admin';
 const rsSteps=['Demande','Devis envoyé','Confirmée','En route','En cours','Terminée','Annulée','SAV'];
 const rsSchema=[
  'CREATE TABLE IF NOT EXISTS rs_sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL, seen INTEGER NOT NULL)',
@@ -327,7 +328,8 @@ async function rsHandle(request,env,url){
  const page=['/admin','/admin/',rsBase,rsBase+'/'].includes(url.pathname);
  const get=request.method==='GET',op=url.pathname.slice(rsBase.length+1),fail=(s,error)=>response(s,{error});
  if(url.hostname!==HOST||url.protocol!=='https:')return fail(404,'Domaine inconnu.');
- if(get&&op==='manifest.webmanifest')return new Response(JSON.stringify({name:'Raboudi Services',short_name:'Raboudi',start_url:rsBase+'/',scope:rsBase+'/',display:'standalone',background_color:'#f1f5f8',theme_color:'#10293f',icons:[{src:rsBase+'/icon.svg',sizes:'any',type:'image/svg+xml',purpose:'any'}]}),{headers:{'Content-Type':'application/manifest+json'}});
+ if(get&&op==='associer')return rsPage(false);
+ if(get&&op==='manifest.webmanifest')return new Response(JSON.stringify({name:'Raboudi Services',short_name:'Raboudi',start_url:rsBase,scope:rsBase,display:'standalone',background_color:'#f1f5f8',theme_color:'#10293f',icons:[{src:rsBase+'/icon.svg',sizes:'any',type:'image/svg+xml',purpose:'any'}]}),{headers:{'Content-Type':'application/manifest+json'}});
  if(get&&op==='icon.svg')return new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#10293f"/><path d="M46 145V48h43a31 31 0 0 1 0 62H48m41 0 34 35" stroke="white" fill="none" stroke-width="19"/><circle cx="144" cy="50" r="15" fill="#65e4bf"/></svg>',{headers:{'Content-Type':'image/svg+xml'}});
  if(!get&&(request.method!=='POST'||request.headers.get('Origin')!==url.origin||request.headers.get('X-RS')!=='1'||!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||'')))return fail(403,'Requête refusée.');
  const secret=env.RS_ADMIN_KEY,db=env.REVIEWS_DB;
@@ -339,8 +341,12 @@ async function rsHandle(request,env,url){
  const q=(sql,...args)=>args.length?db.prepare(sql).bind(...args):db.prepare(sql);
  const cookie=(v,age)=>{const r=response(200,{ok:true});r.headers.set('Set-Cookie','__Host-rs='+v+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='+age);return r};
  const digest=v=>hash('rs-session:'+secret+':'+v);
+ if(!get&&['qr','pair-status','approve','cancel','revoke','auth-start','auth-end','enrol-start','enrol-end'].includes(op)){
+  if(['qr','auth-start','enrol-start','revoke'].includes(op))await db.batch([...rsSchema,...rsKeys].map(sql=>q(sql)));
+  return rsAccess({request,op,url,db,q,now,secret,digest,cookie,fail,token});
+ }
  if(!get&&op==='login'){
-  await db.batch(rsSchema.map(sql=>q(sql)));
+  await db.batch([...rsSchema,...rsKeys].map(sql=>q(sql)));
   const ip=request.headers.get('CF-Connecting-IP')||'local';
   const bucket=await hash(secret+':login:'+ip+':'+Math.floor(now/900));
   const attempts=await q('INSERT INTO rs_attempts VALUES (?,1,?) ON CONFLICT(id) DO UPDATE SET n=n+1 RETURNING n',bucket,now+1800).first();
@@ -348,12 +354,12 @@ async function rsHandle(request,env,url){
   const d=await readJson(request);
   if(!await secretEquals(d?.key,secret))return fail(401,'Clé incorrecte.');
   const v=random(32);
-  await db.batch([q('DELETE FROM rs_attempts WHERE id=? OR expires<=?',bucket,now),q('DELETE FROM rs_sessions WHERE expires<=? OR seen<=?',now,now-1800),q('INSERT INTO rs_sessions VALUES (?,?,?)',await digest(v),now+28800,now)]);
+  await db.batch([q('DELETE FROM rs_recent WHERE expires<=?',now),q('INSERT INTO rs_recent VALUES (?,?)',await digest(v),now+600),q('DELETE FROM rs_attempts WHERE id=? OR expires<=?',bucket,now),q('DELETE FROM rs_sessions WHERE expires<=? OR seen<=?',now,now-1800),q('INSERT INTO rs_sessions VALUES (?,?,?)',await digest(v),now+28800,now)]);
   return cookie(v,28800);
  }
  if(!token)return fail(401,'Connexion requise.');
  const sid=await digest(token);
- if(!get&&op==='logout'){await q('DELETE FROM rs_sessions WHERE id=?',sid).run();return cookie('',0)}
+ if(!get&&op==='logout'){await db.batch([q('DELETE FROM rs_sessions WHERE id=?',sid),q('DELETE FROM rs_recent WHERE id=?',sid),q('DELETE FROM rs_pairs WHERE owner=?',sid)]);return cookie('',0)}
  const session=await q('SELECT seen FROM rs_sessions WHERE id=? AND expires>? AND seen>?',sid,now,now-1800).first();
  if(!session)return page&&get?rsPage(false):fail(401,'Session expirée.');
  if(now-session.seen>=60)await q('UPDATE rs_sessions SET seen=? WHERE id=?',now,sid).run();
@@ -378,15 +384,108 @@ async function rsHandle(request,env,url){
  return fail(404,'Action inconnue.');
 }
 
-const rsShell=String.raw`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#10293f"><title>Raboudi Services · Gestion</title><link rel="manifest" href="/api/avis/espace/manifest.webmanifest"><link rel="icon" href="/api/avis/espace/icon.svg">
+import QR from 'qrcode-generator';
+import {generateRegistrationOptions,verifyRegistrationResponse,generateAuthenticationOptions,verifyAuthenticationResponse} from '@simplewebauthn/server';
+const rs64=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+const rsBytes=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+const rsKeys=[
+ 'CREATE TABLE IF NOT EXISTS rs_devices (id TEXT PRIMARY KEY, realm TEXT, pub TEXT, counter INTEGER, added INTEGER)',
+ 'CREATE TABLE IF NOT EXISTS rs_pairs (id TEXT PRIMARY KEY, owner TEXT UNIQUE, expires INTEGER, challenge TEXT, pending TEXT, code TEXT)',
+ 'CREATE TABLE IF NOT EXISTS rs_proofs (id TEXT PRIMARY KEY, expires INTEGER)',
+ 'CREATE TABLE IF NOT EXISTS rs_recent (id TEXT PRIMARY KEY, expires INTEGER)'
+];
+async function rsAccess({request,op,url,db,q,now,secret,digest,cookie,fail,token}){
+ const ok=data=>response(200,data),expired=()=>fail(410,'Demande expirée ou déjà utilisée. Recommencez sur le PC.');
+ const realm=await digest('webauthn-v1');
+ const sid=token?await digest(token):'';
+ const d=await readJson(request);
+ if(!d)return fail(400,'Demande invalide.');
+ const loginOps=['auth-start','auth-end','enrol-start','enrol-end'];
+ if(loginOps.includes(op)){
+  const bucket=await digest('access:'+request.headers.get('CF-Connecting-IP')+':'+Math.floor(now/300));
+  const attempts=await q('INSERT INTO rs_attempts VALUES (?,1,?) ON CONFLICT(id) DO UPDATE SET n=n+1 RETURNING n',bucket,now+600).first();
+  if(!attempts||attempts.n>45)return fail(429,'Réessayez dans cinq minutes.');
+ }else{
+  if(!sid||!await q('SELECT id FROM rs_sessions WHERE id=? AND expires>? AND seen>?',sid,now,now-1800).first())return fail(401,'Connexion requise.');
+  if(!await q('SELECT id FROM rs_recent WHERE id=? AND expires>?',sid,now).first())return fail(403,'Pour sécuriser cette action, quittez puis reconnectez-vous avec la clé administrateur sur le PC.');
+ }
+ const verify={expectedOrigin:'https://'+HOST,expectedRPID:HOST,requireUserVerification:true};
+ const bad=()=>fail(400,'Clé d’accès non reconnue ou vérification refusée.');
+ const id=typeof d.ticket==='string'&&/^[a-f0-9]{64}$/.test(d.ticket)?await digest('pair:'+d.ticket):'';
+ if(op==='qr'){
+  const ticket=random(32),pid=await digest('pair:'+ticket);
+  const qr=QR(0,'M');qr.addData(url.origin+'/admin/associer#associer='+ticket);qr.make();
+  await db.batch([q('DELETE FROM rs_pairs WHERE expires<=? OR owner=?',now,sid),q('INSERT INTO rs_pairs(id,owner,expires) VALUES (?,?,?)',pid,sid,now+180)]);
+  return ok({image:qr.createDataURL(6),expires:now+180});
+ }
+ if(op==='pair-status'){
+  const row=await q('SELECT code FROM rs_pairs WHERE owner=? AND expires>?',sid,now).first();
+  return row?ok({code:row.code}):expired();
+ }
+ if(op==='cancel'){await q('DELETE FROM rs_pairs WHERE owner=?',sid).run();return ok({ok:true})}
+ if(op==='approve'){
+  if(typeof d.code!=='string'||!/^\d{6}$/.test(d.code))return expired();
+  const pair=await q('DELETE FROM rs_pairs WHERE owner=? AND expires>? AND code=? RETURNING pending',sid,now,d.code).first();
+  if(!pair?.pending)return expired();
+  const k=JSON.parse(pair.pending);
+  const result=await q('INSERT OR IGNORE INTO rs_devices VALUES (?,?,?,?,?)',k.id,realm,k.pub,k.counter,now).run();
+  return result.meta.changes?ok({ok:true}):fail(409,'Clé déjà enregistrée.');
+ }
+ if(op==='revoke'){
+  await db.batch([q('DELETE FROM rs_devices'),q('DELETE FROM rs_pairs'),q('DELETE FROM rs_recent WHERE id<>?',sid),q('DELETE FROM rs_sessions WHERE id<>?',sid),q('DELETE FROM rs_proofs')]);
+  return ok({ok:true});
+ }
+ if(op==='enrol-start'){
+  if(!id)return expired();
+  const options=await generateRegistrationOptions({rpName:'Raboudi Services',rpID:HOST,userID:encoder.encode(realm.slice(0,32)),userName:'admin',userDisplayName:'Raboudi Services',timeout:90000,attestationType:'none',authenticatorSelection:{residentKey:'required',userVerification:'required',authenticatorAttachment:'platform'},supportedAlgorithmIDs:[-7,-257]});
+  const result=await q('UPDATE rs_pairs SET challenge=? WHERE id=? AND expires>? AND challenge IS NULL AND pending IS NULL',options.challenge,id,now).run();
+  return result.meta.changes?ok(options):expired();
+ }
+ if(op==='auth-start'){
+  const options=await generateAuthenticationOptions({rpID:HOST,userVerification:'required',timeout:90000});
+  await db.batch([q('DELETE FROM rs_proofs WHERE expires<=?',now),q('DELETE FROM rs_attempts WHERE expires<=?',now),q('INSERT INTO rs_proofs VALUES (?,?)',await digest('auth:'+options.challenge),now+120)]);
+  return ok(options);
+ }
+ const c=d.credential;
+ if(!c||typeof c.id!=='string'||c.id!==c.rawId||c.type!=='public-key'||!c.response)return bad();
+ try{
+  const client=JSON.parse(new TextDecoder().decode(rsBytes(c.response.clientDataJSON)));
+  if(client.crossOrigin||client.topOrigin||typeof client.challenge!=='string')return bad();
+  if(op==='enrol-end'){
+   const pair=await q('SELECT challenge FROM rs_pairs WHERE id=? AND expires>? AND pending IS NULL',id,now).first();
+   if(!pair?.challenge)return expired();
+   const v=await verifyRegistrationResponse({...verify,response:c,expectedChallenge:pair.challenge,supportedAlgorithmIDs:[-7,-257]});
+   if(!v.verified)return bad();
+   const k=v.registrationInfo.credential;
+   const pending=JSON.stringify({id:k.id,pub:rs64(k.publicKey),counter:k.counter});
+   const code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0');
+   const r=await q('UPDATE rs_pairs SET challenge=NULL,pending=?,code=? WHERE id=? AND expires>? AND challenge=? AND pending IS NULL',pending,code,id,now,pair.challenge).run();
+   return r.meta.changes?ok({code}):expired();
+  }
+  if(op==='auth-end'){
+   const proof=await q('DELETE FROM rs_proofs WHERE id=? AND expires>? RETURNING id',await digest('auth:'+client.challenge),now).first();
+   if(!proof)return bad();
+   const k=await q('SELECT * FROM rs_devices WHERE id=? AND realm=?',c.id,realm).first();
+   if(!k||c.response.userHandle!==rs64(encoder.encode(realm.slice(0,32))))return bad();
+   const v=await verifyAuthenticationResponse({...verify,response:c,expectedChallenge:client.challenge,credential:{id:k.id,publicKey:rsBytes(k.pub),counter:k.counter}});
+   if(!v.verified)return bad();
+   const t=random(32),newSid=await digest(t),counter=v.authenticationInfo.newCounter;
+   const result=await db.batch([q('DELETE FROM rs_sessions WHERE expires<=? OR seen<=?',now,now-1800),q('INSERT INTO rs_sessions SELECT ?,?,? FROM rs_devices WHERE id=? AND realm=? AND counter=?',newSid,now+28800,now,k.id,realm,k.counter),q('UPDATE rs_devices SET counter=? WHERE id=? AND realm=? AND counter=?',counter,k.id,realm,k.counter)]);
+   return result[1].meta.changes===1?cookie(t,28800):bad();
+  }
+ }catch{return bad()}
+ return bad();
+}
+
+const rsShell=String.raw`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#10293f"><title>Raboudi Services · Gestion</title><link rel="manifest" href="/admin/manifest.webmanifest"><link rel="icon" href="/admin/icon.svg">
 <style nonce="NONCE_VALUE">
 *{box-sizing:border-box}body{margin:0;color:#122d42;background:#f1f5f8;font:16px/1.45 system-ui,sans-serif;overflow-wrap:anywhere}header{background:#10293f;color:white}header div,main,nav{max-width:730px;margin:auto;padding:16px}header div,.line{display:flex;align-items:center;gap:12px}header div{font-weight:750}header img{width:37px;border:1px solid #ffffff36;border-radius:11px}header button{margin-left:auto;background:#ffffff16;color:white;font-size:13px;padding:8px 13px}main{padding-bottom:120px}h1,h2,p{margin:0 0 12px}h1{font-size:clamp(25px,5vw,32px);letter-spacing:-.04em}h2{font-size:18px}small,p{color:#53697a;font-size:14px}small{display:block}button,a,input,select,textarea{font:inherit;border:0;border-radius:13px;padding:12px;min-height:46px;color:inherit;min-width:0}button,a{cursor:pointer;background:#e6eff4;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-weight:650;font-size:15px}button:disabled{opacity:.55}button:active,a:active{transform:scale(.98)}:focus-visible{outline:3px solid #148c79;outline-offset:2px}.go{background:#087463;color:white}.wide,input,textarea,select{width:100%}input,textarea,select{border:1px solid #cbd9df;background:#fafcfd;margin-top:5px;font-weight:400;font-size:16px}label{display:block;font-size:14px;font-weight:650}input[type=checkbox]{width:22px;min-height:22px;accent-color:#087463;vertical-align:middle;margin:0 8px 0 0}textarea{resize:vertical}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stack,form{display:grid;gap:14px;grid-template-columns:100%}section,.card{background:white;border:1px solid #dfe8ec;border-radius:20px;padding:18px;box-shadow:0 4px 14px #10304c05}.hero{background:linear-gradient(120deg,#10293f,#154d56);color:white}.hero small{color:#bcf4e3}.big{font-size:28px;letter-spacing:-.04em}b{display:block}article{padding:10px 0}.card{width:100%;text-align:left;justify-content:space-between;gap:10px}.pill{background:#dcf6ec;color:#095f54;font-size:12px;padding:5px 9px;border-radius:20px;white-space:nowrap}nav{display:flex;position:fixed;bottom:0;left:0;right:0;border:1px solid #dfe8ec;background:white;padding:7px 4px calc(7px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;box-shadow:0 -8px 32px #10293f0a}nav button{flex:1;background:none;display:grid;justify-items:center;gap:3px;padding:7px 0;color:#506879;font-size:12px}nav button.on{background:#dcf6ec;color:#065f54}svg{width:22px;height:22px}#msg:not(:empty){position:sticky;top:8px;background:#fff2cf;color:#654417;border:1px solid #e7cc88;border-radius:14px;padding:12px;margin-bottom:12px;z-index:2}.login{max-width:412px;margin:9vh auto 0;padding:24px}.tag{color:#087463;font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}.result{padding:13px;border-radius:13px;background:#dcf6ec;color:#095f54}.result:empty{display:none}.line>*{flex:1}
-</style></head><body><header><div><img alt="" src="/api/avis/espace/icon.svg">Raboudi Services</div></header><main><div id="msg" role="status"></div><div id="view" class="stack">Chargement…</div></main><script nonce="NONCE_VALUE">SCRIPT_SLOT</script></body></html>
+.qr{width:min(100%,320px);margin:auto;display:block;image-rendering:pixelated}.pin{font-size:32px;letter-spacing:.15em;text-align:center;color:#076452}summary{cursor:pointer;padding:15px 0;font-weight:650}details{margin-top:12px}.middle{text-align:center}</style></head><body><header><div><img alt="" src="/admin/icon.svg">Raboudi Services</div></header><main><div id="msg" role="status"></div><div id="view" class="stack">Chargement…</div></main><script nonce="NONCE_VALUE">SCRIPT_SLOT</script></body></html>
 `;
 const rsLogin=String.raw`'use strict';
 const $=s=>document.querySelector(s), view=$('#view'), msg=$('#msg');
 async function api(path,body){
- const res=await fetch('/api/avis/espace/'+path,{method:body?'POST':'GET',cache:'no-store',headers:{'Content-Type':'application/json','X-RS':'1'},body:JSON.stringify(body)});
+ const res=await fetch('/admin/'+path,{method:body?'POST':'GET',cache:'no-store',headers:{'Content-Type':'application/json','X-RS':'1'},body:JSON.stringify(body)});
  if(res.status===401&&path!=='login'){view.replaceChildren();location.reload();throw Error('Session expirée.')}
  const data=await res.json();
  if(!res.ok)throw Error(data.error||'Opération impossible.');
@@ -394,17 +493,46 @@ async function api(path,body){
 }
 addEventListener('pagehide',()=>{view.replaceChildren();msg.textContent=''});
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-view.innerHTML='<section class="login"><div class="tag">Espace privé</div><h1>Connexion</h1><p>Gérez vos interventions et vos déplacements.</p><form method="post"><label>Clé administrateur<input name="key" type="password" autocomplete="current-password" maxlength="128" required></label><button class="go">Se connecter →</button><small>La session se verrouille après 30 minutes d’inactivité.</small></form></section>';
-$('form').onsubmit=async e=>{
- e.preventDefault();$('button').disabled=true;
- try{await api('login',{key:$('input').value});location.reload()}
- catch(err){msg.textContent=err.message;$('button').disabled=false}
+const ticket=location.hash.match(/^#associer=([a-f0-9]{64})$/)?.[1];
+if(location.hash)history.replaceState(null,'','/admin');
+const from64=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),x=>x.charCodeAt(0));
+const to64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+async function passkey(pair){
+ if(!window.PublicKeyCredential||!navigator.credentials)throw Error('Ouvrez cette page dans Chrome ou Safari et activez le verrouillage de votre appareil.');
+ const action=pair?'enrol':'auth';
+ const opt=await api(action+'-start',pair?{ticket}:{});
+ opt.challenge=from64(opt.challenge);
+ if(pair)opt.user.id=from64(opt.user.id);
+ const key=pair?await navigator.credentials.create({publicKey:opt}):await navigator.credentials.get({publicKey:opt});
+ const response={};
+ for(const k of ['clientDataJSON','attestationObject','authenticatorData','signature','userHandle'])if(key.response[k])response[k]=to64(key.response[k]);
+ const credential={type:key.type,id:key.id,rawId:to64(key.rawId),clientExtensionResults:{},response};
+ const result=await api(action+'-end',{ticket:pair?ticket:undefined,credential});
+ if(!pair){location.replace('/admin');return}
+ view.innerHTML='<section class="login stack middle"><div class="tag">Confirmation sur le PC</div><h1>Vérifiez ce code</h1><b class="pin"></b><p>Sur le PC, confirmez uniquement si les six chiffres correspondent. Puis connectez-vous ici.</p><button class="go" id="signin">Se connecter avec ma clé d’accès</button></section>';
+ $('.pin').textContent=result.code;
+}
+const signin='<button class="go wide" id="signin">Utiliser ma clé d’accès</button><small class="middle">Empreinte, visage ou code de déverrouillage</small>';
+view.innerHTML=ticket?'<section class="login stack"><div class="tag">Association</div><h1>Ajouter ce téléphone</h1><p>Continuez uniquement si vous avez demandé ce QR code sur votre propre PC. Votre téléphone va créer une clé d’accès pour Raboudi Services.</p><button class="go" id="enrol">Créer ma clé d’accès</button><a href="/admin">Annuler</a></section>':
+ '<section class="login"><div class="tag">Espace privé</div><h1>Connexion</h1><p>Gérez vos interventions et vos déplacements.</p><div class="stack">'+signin+'</div><details open><summary>Clé administrateur · premier accès</summary><form method="post"><label>Clé administrateur<input name="key" type="password" autocomplete="current-password" maxlength="128" required></label><button>Se connecter →</button><small>Sur le PC, connectez-vous ici puis sélectionnez « Associer mon téléphone ».</small></form></details></section>';
+view.onclick=async e=>{
+ const b=e.target;
+ if(!['signin','enrol'].includes(b.id))return;
+ msg.textContent='';b.disabled=true;
+ try{await passkey(b.id==='enrol')}
+ catch(err){msg.textContent=err instanceof DOMException?'Validation annulée ou indisponible. '+(b.id==='enrol'?'Générez un nouveau QR sur le PC.':'Réessayez avec votre appareil associé.'):err.message}
+ finally{b.disabled=false}
+};
+if($('form'))$('form').onsubmit=async e=>{
+ e.preventDefault();$('form button').disabled=true;
+ try{await api('login',{key:$('input').value});location.replace('/admin')}
+ catch(err){msg.textContent=err.message;$('form button').disabled=false}
 };
 `;
 const rsApp=String.raw`'use strict';
 const $=s=>document.querySelector(s), view=$('#view'), msg=$('#msg');
 async function api(path,body){
- const res=await fetch('/api/avis/espace/'+path,{method:body?'POST':'GET',cache:'no-store',headers:{'Content-Type':'application/json','X-RS':'1'},body:JSON.stringify(body)});
+ const res=await fetch('/admin/'+path,{method:body?'POST':'GET',cache:'no-store',headers:{'Content-Type':'application/json','X-RS':'1'},body:JSON.stringify(body)});
  if(res.status===401&&path!=='login'){view.replaceChildren();location.reload();throw Error('Session expirée.')}
  const data=await res.json();
  if(!res.ok)throw Error(data.error||'Opération impossible.');
@@ -474,6 +602,7 @@ async function refresh(){
  clearTimeout(deadline);deadline=setTimeout(()=>{view.replaceChildren();location.reload()},1800000);
 }
 function show(key,title,html){
+ clearTimeout(pairTimer);
  msg.textContent='';view.innerHTML='<h1>'+esc(title)+'</h1>'+html;
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.a===key));scrollTo(0,0);
 }
@@ -486,7 +615,7 @@ function home(){
  const active=orders.filter(r=>!['Terminée','Annulée'].includes(r.data.status));
  const booked=active.filter(r=>r.data.when).sort((a,b)=>a.data.when.localeCompare(b.data.when));
  const sum=orders.reduce((s,{data:d})=>s+(d.paid&&d.status!=='Annulée'?d.travel+d.price:0),0);
- show('home','Tableau de bord','<section class="hero"><small>Encaissements hors annulations · cumul</small><b class="big">'+euro(sum)+'</b><br><div class="grid"><div><b>'+active.length+'</b><small>Dossiers ouverts</small></div><div><b>'+clients.length+'</b><small>Clients</small></div></div></section><div class="grid">'+button('order','+ Dossier','go')+button('client','+ Client')+'</div>'+(!cfg.rate?button('settings','Régler mon tarif kilométrique →'):'')+'<h2>Rendez-vous à suivre</h2>'+(booked.length?cards(booked.slice(0,5)):'<p>Aucune intervention planifiée.</p>')+'<h2>Activité par statut</h2><section>'+steps.map(s=>'<article class="line"><span>'+s+'</span><b>'+orders.filter(r=>r.data.status===s).length+'</b></article>').join('')+'</section>');
+ show('home','Tableau de bord','<section class="hero"><small>Encaissements hors annulations · cumul</small><b class="big">'+euro(sum)+'</b><br><div class="grid"><div><b>'+active.length+'</b><small>Dossiers ouverts</small></div><div><b>'+clients.length+'</b><small>Clients</small></div></div></section><div class="grid">'+button('order','+ Dossier','go')+button('client','+ Client')+'</div>'+(!cfg.rate?button('settings','Régler mon tarif kilométrique →'):'')+button('qr','Associer mon téléphone')+'<h2>Rendez-vous à suivre</h2>'+(booked.length?cards(booked.slice(0,5)):'<p>Aucune intervention planifiée.</p>')+'<h2>Activité par statut</h2><section>'+steps.map(s=>'<article class="line"><span>'+s+'</span><b>'+orders.filter(r=>r.data.status===s).length+'</b></article>').join('')+'</section>');
 }
 function list(kind){
  const isOrder=kind==='order',rows=isOrder?orders:clients;
@@ -541,8 +670,37 @@ async function reviews(status='pending',offset=0){
  const data=await api('list?status='+status+'&offset='+offset);
  show('more','Avis du site','<div class="line">'+button('reviews:pending','À traiter')+button('reviews:published','Publiés')+button('reviews:rejected','Refusés')+'</div><h2>'+({pending:'À traiter',published:'Publiés',rejected:'Refusés'})[status]+'</h2>'+(data.reviews.map(r=>'<section class="stack"><b>'+esc(r.nickname)+' · '+esc(r.rating)+'/5</b><div>'+esc(r.comment)+'</div>'+(status==='pending'?button('publish:'+r.id,'Publier','go'):'')+(status!=='rejected'?select('reason','Motif de refus',[['','Choisir'],...Object.entries(data.reasons).filter(([k])=>k!=='deadline')])+button('reject:'+r.id,'Refuser'):'')+'</section>').join('')||'<p>Aucun avis.</p>')+(data.next?button('reviews:'+status+':'+data.next,'Suite →'):''));
 }
+let pairTimer;
+async function pairPhone(){
+ const result=await api('qr',{});
+ show('more','Associer mon téléphone','<section class="stack middle"><div class="tag">Accès administrateur</div><b>Scannez avec l’appareil photo du téléphone</b><img class="qr" alt="QR code privé à usage unique"><small id="count"></small><p>Ouvrez le lien dans le navigateur, puis créez votre clé d’accès. Gardez cette page ouverte et ne partagez jamais ce QR code.</p><div id="confirm" class="stack" role="status">En attente du téléphone…</div>'+button('cancel','Annuler')+'</section>');
+ $('.qr').src=result.image;
+ const area=$('#confirm'),clock=$('#count'),end=Date.now()+180000;
+ async function checkPair(){
+  if(!area.isConnected)return;
+  const seconds=Math.ceil((end-Date.now())/1000);
+  clock.textContent='QR privé · '+seconds+' s restantes';
+  try{
+   if(seconds<=0)throw Error('QR expiré.');
+   const state=await api('pair-status',{});
+   if(!area.isConnected)return;
+   if(state.code){
+    $('.qr').hidden=true;$('.qr').remove();clock.textContent='';
+    area.innerHTML='<b class="pin">'+esc(state.code)+'</b><p>Ce code doit être identique à celui du téléphone. En cas de différence, annulez.</p>'+button('approve:'+state.code,'Les codes correspondent · autoriser','go');
+    pairTimer=setTimeout(()=>{if(area.isConnected)show('more','Association expirée',button('qr','Nouveau QR code'))},Math.max(1,end-Date.now()));return;
+   }
+   pairTimer=setTimeout(checkPair,3000);
+  }catch(e){if(area.isConnected)show('more','Association interrompue','<p>'+esc(e.message)+'</p>'+button('qr','Nouveau QR code'))}
+ }
+ checkPair();
+}
+
 async function act(b){
  const [a,id,arg]=b.dataset.a.split(':');
+ if(a==='qr')await pairPhone();
+ if(a==='approve'){await api('approve',{code:id});show('more','Téléphone associé','<section><h2>Clé d’accès activée</h2><p>Sur votre téléphone, appuyez sur « Se connecter avec ma clé d’accès ».</p></section>'+button('home','Accueil'))}
+ if(a==='cancel'){await api('cancel',{});home()}
+ if(a==="revoke"&&confirm('Supprimer toutes les clés d’accès et fermer les autres sessions ? La clé administrateur restera valable.')){await api('revoke',{});home();msg.textContent='Clés révoquées et autres sessions fermées.'}
  if(a==='out'){await api('logout',{});view.replaceChildren();location.reload();return}
  if(a==='home'){await refresh();home()}
  if(a==='orders'||a==='clients')list(a.slice(0,-1));
@@ -556,7 +714,7 @@ async function act(b){
  input.value=await nearestAddress([p.coords.longitude,p.coords.latitude]);input.dispatchEvent(new Event('input',{bubbles:true}));msg.textContent='Vérifiez le numéro et la rue.'}
  catch{throw Error('Adresse introuvable. Saisissez votre adresse de départ.')}
  }
- if(a==='more')show('more','Mon espace',button('settings','Réglages et tarif')+button('reviews','Modérer les avis du site')+link('https://fr.trustpilot.com/review/atelier-services.raboudi.workers.dev','Voir la fiche Trustpilot')+link('https://businessapp.b2b.trustpilot.com/invitations/invitation-history','Historique Trustpilot')+link('https://atelier-services.raboudi.workers.dev/#intervention','Formulaire client')+'<section><h2>Sur votre téléphone</h2><p>Dans Chrome, ouvrez le menu ⋮ et choisissez « Ajouter à l’écran d’accueil ».</p><small>Les dossiers sont saisis manuellement. Les messages WhatsApp restent dans WhatsApp.</small></section>');
+ if(a==='more')show('more','Mon espace',button('settings','Réglages et tarif')+button('qr','Associer mon téléphone')+button('revoke','Révoquer toutes les clés d’accès')+button('reviews','Modérer les avis du site')+link('https://fr.trustpilot.com/review/atelier-services.raboudi.workers.dev','Voir la fiche Trustpilot')+link('https://businessapp.b2b.trustpilot.com/invitations/invitation-history','Historique Trustpilot')+link('https://atelier-services.raboudi.workers.dev/#intervention','Formulaire client')+'<section><h2>Sur votre téléphone</h2><p>Dans Chrome, ouvrez le menu ⋮ et choisissez « Ajouter à l’écran d’accueil ».</p><small>Les dossiers sont saisis manuellement. Les messages WhatsApp restent dans WhatsApp.</small></section>');
  if(a==='reviews')await reviews(id,arg);
  if(a==='publish'||a==='reject'){
  const reason=b.closest('section').querySelector('select').value;
