@@ -860,29 +860,60 @@ $$('.service-grid .service').forEach((card,i)=>card.append(arrowButton('a2d-card
  deepLink();
 })();
 </script><style>
-#rs-trip{width:min(510px,94vw);max-height:92dvh;margin:auto;padding:0;border:none;border-radius:22px;background:#fff;color:#152639;box-shadow:0 24px 80px #091a3044;overscroll-behavior:contain}
-#rs-trip::backdrop{background:#07192cb5}
-#rs-trip header{display:flex;align-items:center;justify-content:space-between;padding:10px 20px;background:#132840;color:white;font-weight:750}
-#rs-trip button,.rs-trigger{font:inherit;cursor:pointer;font-weight:700}
-#rs-trip header button{background:none;color:white;border:0;width:44px;height:44px;font-size:26px}
-#rs-trip form{display:grid;gap:14px;padding:clamp(16px,4vw,25px)}
-#rs-trip [hidden]{display:none}
-#rs-trip h2{font-size:1.55rem;letter-spacing:-.03em;line-height:1.14;margin:0}
-#rs-trip p,#rs-trip small{line-height:1.45;color:#45586b;margin:0;font-size:.92rem}
-#rs-trip label{display:grid;gap:5px;font-weight:650;font-size:.94rem}
-#rs-trip input,#rs-trip textarea,#rs-trip select{line-height:1.35;font-family:inherit;font-size:16px;font-weight:400;padding:12px;width:100%;min-width:0;border:1px solid #aebdcc;border-radius:10px;background:white;color:#14263b}
-#rs-trip form button,.rs-trigger{border:1px solid #bdcfe1;border-radius:12px;min-height:46px;padding:10px 13px;background:#f0f6fc;color:#163450}
-#rs-trip form button[type=submit]{background:#08734e;color:#fff;border:0}
+#rs-trip{--pad:clamp(16px,5vw,26px);--jade:#006c56;--ink:#112942;width:min(486px,94vw);max-width:100%;max-height:94vh;max-height:94dvh;margin:auto;padding:0;border:none;border-radius:24px;background:white;color:var(--ink);box-shadow:0 25px 85px #04182c55;overflow:hidden;overscroll-behavior:contain}
+#rs-trip[open]{display:flex;flex-direction:column}
+#rs-trip::backdrop{background:#07182c99;backdrop-filter:blur(5px)}
+#rs-trip header{position:relative;isolation:isolate;overflow:hidden;flex:none;padding:19px 56px 20px var(--pad);background:linear-gradient(110deg,#0d2138,#143c50);color:white}
+#rs-trip .rs-brand{display:flex;align-items:center;gap:7px;letter-spacing:.13em;text-transform:uppercase;font-size:11px;font-weight:750;color:#9cead3;line-height:1.4}
+#rs-trip .rs-map{position:absolute;z-index:-1;right:0;top:0;height:100%;width:43%;opacity:.64}
+#rs-trip h2{color:white;font-size:clamp(21px,5.9vw,26px);letter-spacing:-.03em;line-height:1.2;margin:7px 0 0;text-wrap:balance}
+#rs-trip button,.rs-trigger{font:inherit;cursor:pointer;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;border-radius:14px}
+#rs-trip header button{position:absolute;right:10px;top:10px;background:#10273ea8;color:white;border:1px solid #ffffff44;width:44px;border-radius:50%}
+#rs-trip form{display:flex;flex-direction:column;min-height:0;margin:0}
+#rs-trip .rs-body{display:grid;grid-template-columns:minmax(0,1fr);gap:17px;padding:18px var(--pad) 10px;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#rs-trip .rs-field{display:grid;gap:7px;min-width:0}
+#rs-trip label{display:grid;gap:7px;min-width:0;font-size:14px;font-weight:700;line-height:1.35}
+#rs-trip .rs-line,#rs-trip .rs-tip{display:flex;align-items:center;gap:7px}
+#rs-trip .rs-line{justify-content:space-between}
+#rs-trip .rs-line label{flex:1}
+#rs-trip svg:not(.rs-map){flex:none;width:19px;height:19px}
+#rs-trip #rs-gps{padding:0 10px;color:var(--jade);font-size:13px;border:1px solid #c1e9dd;background:#e9f8f2;line-height:1.15;min-height:40px;gap:5px;border-radius:12px}
+#rs-trip :is(textarea,select,input:not([type=checkbox])){display:block;box-sizing:border-box;font:inherit;font-weight:450;font-size:16px;line-height:1.4;min-height:48px;min-width:0;width:100%;border:1px solid #d5e0e9;border-radius:14px;background:#f6f9fc;color:var(--ink);padding:12px;resize:none;transition:box-shadow .16s,background .16s}
+#rs-trip textarea{field-sizing:content;max-height:154px}
+#rs-trip textarea[name=details]{min-height:84px}
+#rs-trip .rs-address{position:relative}
+#rs-trip .rs-address svg{position:absolute;top:15px;left:12px;color:#0a8066;pointer-events:none}
+#rs-trip .rs-address textarea{padding-left:38px}
+#rs-trip :is(textarea,input,select):focus{outline:none;border-color:#13886b;background:white;box-shadow:0 0 0 3px #14957320}
+#rs-trip button:focus-visible{outline:3px solid #26bc94;outline-offset:2px}
+#rs-trip ::placeholder{color:#60748a;opacity:1}
+#rs-trip small,#rs-trip #rs-state{font-size:12.5px;line-height:1.45;color:#516679}
+#rs-trip #rs-state:not(:empty){font-weight:600;color:#08634f;background:#edf8f4;border-radius:9px;padding:7px 10px}
+#rs-trip .rs-tip{color:#284b62;font-size:13px}
+#rs-trip .rs-tip svg{color:var(--jade)}
+#rs-trip .rs-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:12px}
+#rs-trip .rs-save{display:flex;align-items:center;gap:9px;font-weight:550;min-height:32px}
+#rs-trip [type=checkbox]{width:19px;height:19px;flex:none;margin:0;accent-color:var(--jade)}
+#rs-trip #rs-settings{color:#16435a;border:1px solid #cbdbe6;background:white;padding:8px;font-size:14px}
+#rs-trip .rs-bottom{flex:none;padding:12px var(--pad) max(16px,env(safe-area-inset-bottom));background:#fff;box-shadow:0 -6px 18px #12334d08;border-top:1px solid #edf1f5}
+#rs-trip [type=submit]{width:100%;min-height:50px;padding:11px;background:linear-gradient(110deg,#00674f,#008267);color:#fff;border:0;font-size:15px;box-shadow:0 5px 12px #00816422}
+#rs-trip button:active{transform:translateY(1px)}
 #rs-trip button:disabled{opacity:.6}
-#rs-trip output:not(:empty){display:block;border-radius:12px;background:#edf5f3;color:#075840;font-weight:650;padding:14px;white-space:pre-line}
-#rs-trip .rs-save{display:flex;align-items:center;gap:10px}
-#rs-trip [type=checkbox]{width:19px;height:19px}
-.a2d-catalogue-panel .rs-trigger{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:12px;width:fit-content;background:transparent;color:#fff;border-color:#94afbe}
+#rs-trip output:not(:empty){display:block;background:#eaf8f3;color:#075840;font-size:14px;font-weight:650;line-height:1.55;border-radius:12px;padding:12px;white-space:pre-line;overflow-wrap:anywhere;max-height:21dvh;overflow:auto;margin-bottom:10px}
+#rs-trip :is(output,#rs-state):empty{display:none}
+.a2d-catalogue-panel .rs-trigger{display:flex;margin-top:12px;width:fit-content;background:transparent;color:#fff;border:1px solid #94afbe;padding:10px 13px}
 .rs-trigger svg{width:20px;height:20px}
-#rs-trip textarea[name="dest"],#rs-trip textarea[name="origin"]{resize:vertical;min-height:68px;line-height:1.35}
+@media(max-width:365px){#rs-trip .rs-pair{grid-template-columns:1fr}#rs-trip .rs-line{flex-wrap:wrap}#rs-trip #rs-gps{font-size:12px}}
+@media(max-height:490px){#rs-trip header{padding-block:11px}#rs-trip .rs-brand{display:none}#rs-trip h2{margin:0;font-size:19px}#rs-trip header button{top:0}#rs-trip .rs-bottom{padding-block:7px}#rs-trip output:not(:empty){max-height:15dvh}}
 </style>
 <dialog id="rs-trip" aria-labelledby="rs-title">
-<header>Raboudi Services<button type="button" aria-label="Fermer">×</button></header>
+<header>
+<svg class="rs-map" aria-hidden="true" viewBox="0 0 200 104" preserveAspectRatio="xMaxYMid slice" fill="none">
+<g stroke="#c3ffed" stroke-opacity=".16" stroke-width="2"><path d="M12 95 92 15 145 68 206 7M-2 64 79-17M52 119 188-17M98 122 210 10M72-12 210 126M22 18 115 111M132-10 208 66"/></g>
+<path d="M35 105 85 55Q94 46 103 55L120 72Q127 79 135 71L166 40" stroke="#61ddbb" stroke-width="2.5" stroke-dasharray="4 5" stroke-linecap="round"/>
+<circle cx="127" cy="74" r="6" fill="#61ddbb"/><circle cx="127" cy="74" r="12" stroke="#61ddbb" stroke-opacity=".45"/></svg>
+<div class="rs-brand">Raboudi Services</div><h2 id="rs-title"></h2>
+<button type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
 <form autocomplete="off"></form>
 </dialog>
 <script>
@@ -927,12 +958,24 @@ function total(meters,rate){return Math.round(meters*Math.round(rate*100)/1000)/
 function openTrip(pro=false,destination='',detail=''){
  if(pane.open)return;
  let seq=++generation;
- form.innerHTML='<h2 id="rs-title">'+(pro?'Frais de déplacement':'Où faut-il intervenir ?')+'</h2>'+
- (pro?'<p>Départ depuis Paris 19ᵉ ou une autre adresse. Utilisez le GPS uniquement si vous êtes au point de départ.</p><label>Départ<textarea rows="2" name="origin" maxlength="160" placeholder="Numéro, rue, code postal, ville" required></textarea></label>':'<p>Après votre panier, partagez le lieu d’intervention pour connaître les frais de déplacement avant le devis.</p>')+
- '<button type="button" id="rs-gps">⌖ Trouver mon adresse</button><small>Le GPS transmet votre position à l’IGN pour trouver l’adresse la plus proche.</small><small id="rs-state" role="status">'+(pro?'Ou saisissez votre adresse de départ.':'Si vous êtes ailleurs, indiquez directement l’adresse du rendez-vous.')+'</small>'+
- '<label>Lieu d’intervention<textarea rows="2" name="dest" maxlength="160" required placeholder="Numéro, rue, code postal, ville"></textarea></label>'+
- (pro?'<label>Tarif en € / km<input name="rate" inputmode="decimal" required placeholder="Votre tarif"></label><label>Trajet facturé<select name="way" required><option value="">Choisir le trajet</option><option value="one">Aller simple</option><option value="both">Aller-retour</option></select></label><label class="rs-save"><input type="checkbox" name="save">Mémoriser départ et tarif sur cet appareil</label><button type="button" id="rs-settings">Enregistrer mes réglages sans calculer</button><small>Les réglages enregistrés sont accessibles dans ce navigateur. Le calcul transmet les lieux à l’IGN. Trajet routier en voiture, hors péages. Vérifiez les adresses avant le devis.</small>':'<label>Appareil, panne ou question<textarea name="details" maxlength="800" rows="3" required placeholder="Modèle et explication de votre demande"></textarea></label><small>En continuant, le lieu et votre demande seront transmis à WhatsApp pour préparer le message à Raboudi Services. Le lieu sera utilisé avec l’IGN pour calculer le trajet. Ajoutez la photo de l’appareil avec le trombone dans la discussion, puis envoyez.</small>')+
- '<output aria-live="polite"></output><button type="submit">'+(pro?'Calculer le déplacement':'Continuer sur WhatsApp')+'</button>';
+ pane.querySelector('#rs-title').textContent=pro?'Frais de déplacement':'Votre intervention';
+ const icon=path=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
+ const pin=icon('M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0');
+ const gpsIcon=icon('M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M12 1v5m0 12v5M1 12h5m12 0h5M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0');
+ const photo=icon('M3 6h4l2-3h6l2 3h4v14H3ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0');
+ const addressField=(name,title,locate)=>`<div class="rs-field">
+  <div class="rs-line"><label for="rs-${name}">${title}</label>${locate?'<button type="button" id="rs-gps">'+gpsIcon+'Ma position</button>':''}</div>
+  <div class="rs-address">${pin}<textarea id="rs-${name}" rows="2" name="${name}" maxlength="160" required placeholder="N°, rue, code postal et ville"></textarea></div>
+  ${locate?'<small id="rs-state" role="status"></small><small>Saisissez l’adresse ou utilisez le GPS. L’IGN convertit votre position en adresse.</small>':''}</div>`;
+ form.innerHTML='<div class="rs-body">'+(pro?addressField('origin','Départ',true):'')+addressField('dest','Lieu d’intervention',!pro)+
+ (pro?`<div class="rs-pair"><label>Tarif en € / km<input name="rate" inputmode="decimal" required placeholder="0,00"></label><label>Trajet facturé<select name="way" required><option value="">Choisir</option><option value="one">Aller simple</option><option value="both">Aller-retour</option></select></label></div>
+ <label class="rs-save"><input type="checkbox" name="save">Mémoriser mes réglages sur cet appareil</label>
+ <button type="button" id="rs-settings">Enregistrer sans calculer</button>
+ <small>Départ et tarif enregistrés dans ce navigateur uniquement. L’IGN reçoit les adresses pour calculer le trajet en voiture, hors péages.</small>`:
+ `<div class="rs-field"><label for="rs-issue">Votre demande</label><textarea id="rs-issue" name="details" maxlength="800" rows="3" required placeholder="Quel appareil ? Décrivez la panne ou posez votre question."></textarea>
+ <small class="rs-tip">${photo}Ajoutez la photo dans WhatsApp.</small></div>
+ <small>WhatsApp recevra l’adresse et votre demande pour préparer le message. L’IGN utilisera le lieu pour calculer le trajet avant le devis.</small>`)+
+ '</div><div class="rs-bottom"><output aria-live="polite"></output><button type="submit">'+(pro?icon('M5 19 19 5M7 5h12v12')+'Calculer le déplacement':'<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-whatsapp"/></svg>Continuer sur WhatsApp')+'</button></div>';
  const field=n=>form.elements.namedItem(n),dest=field('dest'),origin=field('origin'),gps=form.querySelector('#rs-gps'),state=form.querySelector('#rs-state'),out=form.querySelector('output'),submit=form.querySelector('[type=submit]');
  const legacyDest=coords(destination);
  dest.value=legacyDest?'':destination;
@@ -975,7 +1018,7 @@ function openTrip(pro=false,destination='',detail=''){
    if(input===origin&&legacyStart&&field('save').checked){
     try{const saved=JSON.parse(localStorage.getItem(key));if(saved&&coords(saved.origin))localStorage.setItem(key,JSON.stringify({...saved,origin:label}))}catch{}
    }
-   state.textContent='Adresse proposée. Vérifiez le numéro et la rue, puis corrigez si nécessaire.';
+   state.textContent='Vérifiez le numéro et la rue avant de continuer.';
   }catch(err){
    if(current())state.textContent=err?.message==='GPS'?'GPS indisponible ou imprécis. Saisissez votre adresse complète.':'Adresse introuvable. Saisissez le numéro, la rue, le code postal et la ville.';
   }finally{if(current()){jobs.delete(input);refresh()}}
