@@ -6,7 +6,9 @@
     "directory": "./public",
     "binding": "ASSETS",
     "run_worker_first": [
-      "/api/avis/*"
+      "/api/avis/*",
+      "/admin",
+      "/admin/*"
     ]
   },
   "main": "reviews/worker.mjs",
