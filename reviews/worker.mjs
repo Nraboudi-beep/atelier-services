@@ -1,3 +1,4 @@
+import {parseCatalogue,handlePublicQuote} from './quotes.mjs';
 // API d'avis. Aucun secret ni donnée client dans ce fichier.
 const reasons={
   "spam": "Spam, publicité ou dépôt automatisé",
@@ -235,6 +236,9 @@ export default {
    if([rsBase].includes(url.pathname)||url.pathname.startsWith(rsBase+'/')){
      try{return await rsHandle(request,env,url)}catch{return response(503,{error:'Service temporairement indisponible.'})}
    }
+   if(['/api/avis/catalogue','/api/avis/devis'].includes(url.pathname)){
+     try{return await handlePublicQuote(request,env,url,{response,readJson,hash,host:HOST})}catch{return response(503,{error:'Catalogue ou calcul temporairement indisponible.'})}
+   }
    if(!url.pathname.startsWith("/api/avis/"))return env.ASSETS.fetch(request);
    if(url.hostname!==HOST)return response(404,{error:"Route indisponible sur ce domaine."});
    try{
@@ -318,6 +322,7 @@ function rsRecord(kind,d){
  const phone=s=>typeof s==='string'&&/^\+?[0-9]{8,15}$/.test(s);
  if(kind==='client'&&str(d.name,80)&&phone(d.phone)&&str(d.address)!==null&&str(d.note,500)!==null)
   return {name:d.name.trim(),phone:d.phone,address:d.address.trim(),note:d.note.trim()};
+ if(kind==='catalogue'&&parseCatalogue(d.lines)!==null)return {lines:d.lines.trim()};
  if(kind==='settings'&&str(d.name,80)&&phone(d.phone)&&str(d.origin)!==null&&money(d.rate)&&['one','both'].includes(d.way))
   return {name:d.name.trim(),phone:d.phone,origin:d.origin.trim(),rate:d.rate,way:d.way};
  if(kind==='order'&&typeof d.client==='string'&&/^[a-f0-9]{32}$/.test(d.client)&&str(d.title,100)&&str(d.address)!==null&&str(d.note,800)!==null&&rsSteps.includes(d.status)&&money(d.price)&&money(d.travel)&&typeof d.paid==='boolean'&&typeof d.when==='string'&&(!d.when||(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(d.when)&&Number.isFinite(Date.parse(d.when))))&&typeof d.invited==='boolean')
@@ -371,7 +376,7 @@ async function rsHandle(request,env,url){
  }
  if(!get&&op==='save'){
   const d=await readJson(request),value=rsRecord(d?.kind,d?.data);
-  if(!value||!Number.isSafeInteger(d.rev)||d.rev<0||!(d.kind==='settings'?d.id==='settings':typeof d.id==='string'&&/^[a-f0-9]{32}$/.test(d.id)))return fail(400,'Champs invalides. Vérifiez le téléphone, les montants et la date.');
+  if(!value||!Number.isSafeInteger(d.rev)||d.rev<0||!(['settings','catalogue'].includes(d.kind)?d.id===d.kind:typeof d.id==='string'&&/^[a-f0-9]{32}$/.test(d.id)))return fail(400,'Champs invalides. Vérifiez le téléphone, les montants et la date.');
   if(d.kind==='order'&&!await q("SELECT id FROM rs_records WHERE kind='client' AND id=?",value.client).first())return fail(400,'Client introuvable.');
   const result=d.rev===0?await q('INSERT OR IGNORE INTO rs_records VALUES (?,?,?,1,?)',d.id,d.kind,JSON.stringify(value),now).run():await q('UPDATE rs_records SET data=?,rev=rev+1,updated=? WHERE id=? AND kind=? AND rev=?',JSON.stringify(value),now,d.id,d.kind,d.rev).run();
   if(result.meta.changes!==1)return fail(409,'Modification concurrente. Rechargez avant de réessayer.');
@@ -643,6 +648,10 @@ function edit(kind,id,client){
  $('form').oninput=e=>{if(['address','client'].includes(e.target.name)){f.travel.value=0;$('.result').textContent=''}update()};
  }
 }
+function editCatalogue(){
+ const raw=records.catalogue?.data?.lines||'';
+ show('more','Catalogue et tarifs','<section><p>Recopiez les prestations de votre catalogue WhatsApp, une par ligne. Format : nom ; prix en euros, nom ; à partir de prix, ou nom ; sur devis. Renseignez uniquement les tarifs réels de votre activité.</p><form data-kind="catalogue" data-id="catalogue"><label>Prestations ; tarif<textarea name="lines" rows="12" maxlength="6000" placeholder="Nom exact ; montant ou sur devis">'+esc(raw)+'</textarea></label><small>80 prestations maximum, 6 000 octets. Laisser vide désactive le catalogue web. Les frais de déplacement proviennent des réglages administrateur.</small><button class="go">Enregistrer le catalogue</button></form></section>'+button('settings','Réglages du déplacement'));
+}
 function trip(){
  show('trip','Frais de déplacement','<form data-kind="trip">'+options(cfg)+addr('address','Destination ou lien reçu par WhatsApp','')+'<small>Les adresses sont envoyées à l’IGN pour le calcul routier. Ces champs ne modifient pas vos réglages.</small><button class="go">Calculer le trajet</button><div class="result" role="status"></div></form>'+button('settings','Modifier mes réglages'));
  $('form').oninput=()=>$('.result').textContent='';
@@ -706,6 +715,7 @@ async function act(b){
  if(a==='orders'||a==='clients')list(a.slice(0,-1));
  if(a==='order'||a==='client')edit(a,id,arg);
  if(a==='settings')edit(a,a);
+ if(a==='catalogue')editCatalogue();
  if(a==='trip')trip();
  if(a==='calc')await calculate(b.form);
  if(a==='gps'){
@@ -714,7 +724,7 @@ async function act(b){
  input.value=await nearestAddress([p.coords.longitude,p.coords.latitude]);input.dispatchEvent(new Event('input',{bubbles:true}));msg.textContent='Vérifiez le numéro et la rue.'}
  catch{throw Error('Adresse introuvable. Saisissez votre adresse de départ.')}
  }
- if(a==='more')show('more','Mon espace',button('settings','Réglages et tarif')+button('qr','Associer mon téléphone')+button('revoke','Révoquer toutes les clés d’accès')+button('reviews','Modérer les avis du site')+link('https://fr.trustpilot.com/review/atelier-services.raboudi.workers.dev','Voir la fiche Trustpilot')+link('https://businessapp.b2b.trustpilot.com/invitations/invitation-history','Historique Trustpilot')+link('https://atelier-services.raboudi.workers.dev/#intervention','Formulaire client')+'<section><h2>Sur votre téléphone</h2><p>Dans Chrome, ouvrez le menu ⋮ et choisissez « Ajouter à l’écran d’accueil ».</p><small>Les dossiers sont saisis manuellement. Les messages WhatsApp restent dans WhatsApp.</small></section>');
+ if(a==='more')show('more','Mon espace',button('settings','Réglages et tarif')+button('catalogue','Catalogue et tarifs des prestations')+button('qr','Associer mon téléphone')+button('revoke','Révoquer toutes les clés d’accès')+button('reviews','Modérer les avis du site')+link('https://fr.trustpilot.com/review/atelier-services.raboudi.workers.dev','Voir la fiche Trustpilot')+link('https://businessapp.b2b.trustpilot.com/invitations/invitation-history','Historique Trustpilot')+link('https://atelier-services.raboudi.workers.dev/#intervention','Formulaire client')+'<section><h2>Sur votre téléphone</h2><p>Dans Chrome, ouvrez le menu ⋮ et choisissez « Ajouter à l’écran d’accueil ».</p><small>Les dossiers sont saisis manuellement. Les messages WhatsApp restent dans WhatsApp.</small></section>');
  if(a==='reviews')await reviews(id,arg);
  if(a==='publish'||a==='reject'){
  const reason=b.closest('section').querySelector('select').value;
@@ -731,7 +741,7 @@ async function save(form){
  if(kind==='settings'){data.rate=cents(data.rate);if(!data.origin.trim()||!data.rate)throw Error('Adresse de départ et tarif positif requis.')}
  form.dataset.id=id;
  await api('save',{kind,id,rev:records[id]?.rev||0,data});
- await refresh();edit(kind,id);msg.textContent='Enregistré.';
+ await refresh();if(kind==='catalogue')editCatalogue();else edit(kind,id);msg.textContent='Enregistré.';
 }
 let busy=false;
 async function run(fn){

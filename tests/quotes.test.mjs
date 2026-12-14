@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseCatalogue,validTripSettings,chooseItems,calculateQuote} from '../reviews/quotes.mjs';
+const items=parseCatalogue('Écran ; 49,90\nBatterie ; à partir de 25 €\nMicrosoudure ; sur devis');
+const cfg={origin:'Adresse fictive 75000 Paris',rate:200,way:'one'};
+test('prix, devis et doublons',()=>{assert.equal(items[0].price,4990);assert.equal(items[1].mode,'from');assert.equal(items[2].price,null);assert.equal(parseCatalogue('A; -1'),null);assert.equal(parseCatalogue('A;1\nA;2'),null);assert.deepEqual(parseCatalogue(''),[])});
+test('sélections contrôlées',()=>{assert.equal(chooseItems(items,['1','2']).length,2);assert.equal(chooseItems(items,['1','1']),null);assert.equal(chooseItems(items,['99']),null)});
+test('aller simple et total en centimes',()=>{const q=calculateQuote([items[0]],cfg,7060);assert.equal(q.travel,1412);assert.equal(q.total,6402);assert.equal('origin' in q,false)});
+test('aller-retour réel et devis partiel',()=>{const q=calculateQuote(items,{...cfg,way:'both'},7060,7400);assert.equal(q.travel,2892);assert.equal(q.total,10382);assert.equal(q.hasQuote,true);assert.equal(q.hasMinimum,true)});
+test('réglages et distance invalides',()=>{assert.equal(validTripSettings({...cfg,rate:0}),false);assert.throws(()=>calculateQuote(items,cfg,-1));assert.throws(()=>calculateQuote(items,cfg,10,10))});
