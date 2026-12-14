@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://atelier-services.raboudi.workers.dev/</loc>
-  </url>
+  <url><loc>https://atelier-services.raboudi.workers.dev/</loc></url>
+  <url><loc>https://atelier-services.raboudi.workers.dev/services/reparation-smartphone-tablette/</loc></url>
+  <url><loc>https://atelier-services.raboudi.workers.dev/services/depannage-informatique-pc-mac/</loc></url>
+  <url><loc>https://atelier-services.raboudi.workers.dev/services/assistance-informatique-professionnels/</loc></url>
+  <url><loc>https://atelier-services.raboudi.workers.dev/services/creation-site-internet-ecommerce/</loc></url>
+  <url><loc>https://atelier-services.raboudi.workers.dev/services/developpement-applications-mobiles/</loc></url>
+  <url><loc>https://atelier-services.raboudi.workers.dev/services/reseaux-wifi-sauvegardes/</loc></url>
 </urlset>
