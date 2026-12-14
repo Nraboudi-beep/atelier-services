@@ -322,6 +322,7 @@
 </style>
 <style>.a2d-seo-links{display:grid;gap:7px;margin-top:auto;padding-top:8px}.a2d-seo-links a{color:#a91e33;font-weight:750;font-size:.93rem;text-decoration:underline;text-underline-offset:3px}.a2d-seo-links a:focus-visible{outline:3px solid #e86878;outline-offset:3px}</style>
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://atelier-services.raboudi.workers.dev/#website","url":"https://atelier-services.raboudi.workers.dev/","name":"L’Atelier de Demain","inLanguage":"fr-FR","publisher":{"@id":"https://atelierdedemain.fr/#organisation"}},{"@type":"WebPage","@id":"https://atelier-services.raboudi.workers.dev/#page","url":"https://atelier-services.raboudi.workers.dev/","name":"Réparation smartphone, informatique et web à Paris | A2D","description":"Réparation de smartphones, tablettes, PC et Mac, dépannage informatique à domicile et en entreprise, création de sites web et applications à Paris et en Île-de-France. Devis sur demande.","inLanguage":"fr-FR","isPartOf":{"@id":"https://atelier-services.raboudi.workers.dev/#website"},"about":{"@id":"https://atelierdedemain.fr/#organisation"}}]}</script>
+<style>#rs-trip .rs-choices:not(:empty){display:grid;gap:4px;padding:4px;border:1px solid #bddbd3;border-radius:12px;background:white}#rs-trip .rs-choices button{min-height:44px;text-align:left;justify-content:flex-start;background:#edf8f4;color:#123e36;border:0;border-radius:8px;padding:10px 12px;width:100%;font-size:16px;white-space:normal}</style>
 </head>
 <body>
   <!-- Pictogrammes SVG autonomes : aucune police, image ou librairie externe. -->
@@ -974,7 +975,7 @@ function openTrip(pro=false,destination='',detail=''){
  const addressField=(name,title,locate)=>`<div class="rs-field">
   <div class="rs-line"><label for="rs-${name}">${title}</label>${locate?'<button type="button" id="rs-gps">'+gpsIcon+'Ma position</button>':''}</div>
   <div class="rs-address">${pin}<textarea id="rs-${name}" rows="2" name="${name}" maxlength="160" required placeholder="N°, rue, code postal et ville"></textarea></div>
-  ${locate?'<small id="rs-state" role="status"></small><small>Saisissez l’adresse ou utilisez le GPS. L’IGN convertit votre position en adresse.</small>':''}</div>`;
+  ${locate?'<small id="rs-state" role="status"></small><small>La recherche utilise l’IGN. Indiquez le numéro, la rue et la ville, ou utilisez votre position.</small>':''}</div>`;
  form.innerHTML='<div class="rs-body">'+(pro?addressField('origin','Départ',true):'')+addressField('dest','Lieu d’intervention',!pro)+
  (pro?`<div class="rs-pair"><label>Tarif en € / km<input name="rate" inputmode="decimal" required placeholder="0,00"></label><label>Trajet facturé<select name="way" required><option value="">Choisir</option><option value="one">Aller simple</option><option value="both">Aller-retour</option></select></label></div>
  <label class="rs-save"><input type="checkbox" name="save">Mémoriser mes réglages sur cet appareil</label>
@@ -999,19 +1000,64 @@ function openTrip(pro=false,destination='',detail=''){
   field('save').onchange=()=>{if(!field('save').checked)try{localStorage.removeItem(key)}catch{}};
  }
  const target=pro?origin:dest;
+ let confirmedAddress='';
+ let searchVersion=0, searchTimer;
+ const choices=document.createElement('div');
+ if(!pro){
+  choices.className='rs-choices';
+  choices.setAttribute('aria-label','Adresses proposées');
+  dest.closest('.rs-address').after(choices);
+ }
+ function resetChoices(){
+  confirmedAddress='';
+  clearTimeout(searchTimer);
+  ++searchVersion;
+  choices.replaceChildren();
+ }
+ function offerAddress(label){
+  const button=document.createElement('button');
+  button.type='button';
+  button.textContent=label;
+  button.onclick=()=>{
+   resetChoices();
+   dest.value=confirmedAddress=label;
+   state.textContent='Adresse sélectionnée. Vérifiez le numéro et la ville.';
+   out.textContent='';
+   refresh();
+  };
+  choices.append(button);
+ }
+ function suggest(){
+  resetChoices();
+  const query=dest.value.trim(), version=searchVersion;
+  if(query.length<4||coords(query)){state.textContent='';return}
+  state.textContent='Recherche d’adresses…';
+  const current=()=>version===searchVersion&&seq===generation&&pane.open&&dest.value.trim()===query;
+  searchTimer=setTimeout(async()=>{
+   try{
+    const data=await request('geocodage/search',{q:query,index:'address',limit:'5'});
+    if(!current())return;
+    const labels=new Set((data.features||[]).map(f=>f.properties).filter(p=>p?.type==='housenumber'&&p.housenumber&&p.postcode&&p.city&&p.label).map(p=>p.label));
+    for(const label of labels)offerAddress(label);
+    state.textContent=labels.size?'Touchez votre adresse dans la liste.':'Aucune adresse complète trouvée. Précisez le numéro, la rue et la ville.';
+   }catch{if(current())state.textContent='Recherche indisponible. Modifiez la saisie pour réessayer.'}
+  },350);
+ }
  let ticket=0;
  const jobs=new Map();
  function refresh(){
   gps.disabled=jobs.has(target);
-  submit.disabled=jobs.size>0;
+  submit.disabled=jobs.size>0||(!pro&&(!confirmedAddress||confirmedAddress!==dest.value.trim()));
   if(pro)form.querySelector('#rs-settings').disabled=jobs.has(origin);
  }
  form.oninput=e=>{
   ticket++;out.textContent='';
   if(e.target===target||e.target===dest){jobs.delete(e.target);state.textContent=''}
+  if(!pro&&e.target===dest)suggest();
   refresh();
  };
  async function resolveAddress(input,locate){
+  if(!pro)resetChoices();
   const job=Symbol();
   jobs.set(input,job);ticket++;out.textContent='';refresh();
   const current=()=>seq===generation&&pane.open&&jobs.get(input)===job;
@@ -1023,10 +1069,11 @@ function openTrip(pro=false,destination='',detail=''){
    const label=await nearestAddress(xy);
    if(!current())return;
    input.value=label;
+   if(!pro)offerAddress(label);
    if(input===origin&&legacyStart&&field('save').checked){
     try{const saved=JSON.parse(localStorage.getItem(key));if(saved&&coords(saved.origin))localStorage.setItem(key,JSON.stringify({...saved,origin:label}))}catch{}
    }
-   state.textContent='Vérifiez le numéro et la rue avant de continuer.';
+   state.textContent=pro?'Vérifiez le numéro et la rue avant de continuer.':'GPS : touchez l’adresse proposée pour confirmer le lieu.';
   }catch(err){
    if(current())state.textContent=err?.message==='GPS'?'GPS indisponible ou imprécis. Saisissez votre adresse complète.':'Adresse introuvable. Saisissez le numéro, la rue, le code postal et la ville.';
   }finally{if(current()){jobs.delete(input);refresh()}}
@@ -1052,6 +1099,7 @@ function openTrip(pro=false,destination='',detail=''){
   }
   if(address.length<8){out.textContent='Indiquez le numéro, la rue et la ville.';return}
   if(!pro){
+   if(!confirmedAddress||address!==confirmedAddress){out.textContent='Sélectionnez une adresse proposée.';return}
    const note=field('details').value.trim();
    if(!note){out.textContent='Précisez votre demande.';return}
    const link=location.origin+location.pathname+'#trajet='+encodeURIComponent(address);
@@ -1073,7 +1121,7 @@ function openTrip(pro=false,destination='',detail=''){
   }catch{if(job===ticket)out.textContent='Trajet non calculé. Vérifiez les deux adresses complètes ou les coordonnées GPS et réessayez. Aucun montant retenu.'}
   finally{if(job===ticket)submit.disabled=false}
  };
- pane.showModal();pane.scrollTop=0;
+ pane.showModal();pane.scrollTop=0;refresh();if(!pro&&dest.value)suggest();
  if(legacyStart)resolveAddress(origin,()=>legacyStart);
  if(legacyDest)resolveAddress(dest,()=>legacyDest);
 }
