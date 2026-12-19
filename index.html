@@ -30,10 +30,10 @@
   "telephone": "+33745560662",
   "email": "contact@atelierdedemain.fr",
   "description": "Réparation de smartphones, tablettes, PC et Mac, dépannage informatique, création de sites web et d’applications mobiles. Déplacements à Paris et en Île-de-France. Contact et devis.",
-  "areaServed": {
-    "@type": "AdministrativeArea",
-    "name": "Île-de-France"
-  },
+  "areaServed": [
+    {"@type": "City", "name": "Paris"},
+    {"@type": "AdministrativeArea", "name": "Île-de-France"}
+  ],
   "hasOfferCatalog": {
     "@type": "OfferCatalog",
     "name": "Prestations techniques et numériques",
@@ -89,7 +89,8 @@
     "https://www.linkedin.com/company/147100610/",
     "https://www.facebook.com/profile.php?id=61594639220835",
     "https://www.instagram.com/atelier.de.demain.fr/",
-    "https://www.youtube.com/@AtelierdeDemain"
+    "https://www.youtube.com/@AtelierdeDemain",
+    "https://g.page/r/CXBGLIkqQhAjEAE"
   ]
 }
   </script>
@@ -145,7 +146,8 @@
     .a2d-rating-option input:checked+span{background:#fdeef0;border:2px solid #a91e33;color:#a91e33}
     .a2d-rating-option input:focus-visible+span,.a2d-feedback-form button:focus-visible,.a2d-faq summary:focus-visible{outline:3px solid #e86878;outline-offset:3px}
     .a2d-feedback-privacy{font-size:.8rem;line-height:1.5}
-    .a2d-feedback-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .a2d-feedback-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+    .a2d-feedback-intro h3{margin-top:24px}
     .a2d-feedback-actions .button{font:inherit;font-weight:750;cursor:pointer;min-width:0;padding:12px;gap:6px}
     .a2d-feedback-wa{background:#147747;color:#fff}.a2d-feedback-wa:hover{background:#0e6038}
     .a2d-feedback-state{color:var(--ink);font-size:.86rem}.a2d-feedback-state:empty{display:none}
@@ -483,7 +485,13 @@
           <div class="eyebrow">Votre opinion compte</div>
           <h2 id="a2d-feedback-title">Les avis de notre communauté</h2>
           <p>Vous découvrez notre site ? Évaluez sa présentation, sa navigation ou son concept, même sans avoir commandé de prestation. Vous avez bénéficié d’une intervention ? Partagez votre expérience réelle, positive ou négative.</p>
+          <p>Vous avez bénéficié de nos services ? Retrouvez les avis de nos clients sur Google ou partagez votre propre expérience.</p>
+          <div class="a2d-feedback-actions" aria-label="Avis Google">
+            <a class="button secondary" href="https://g.page/r/CXBGLIkqQhAjEAE" target="_blank" rel="noopener noreferrer">Consulter les avis Google ↗</a>
+            <a class="button primary" href="https://g.page/r/CXBGLIkqQhAjEAE/review" target="_blank" rel="noopener noreferrer">Laisser un avis Google ↗</a>
+          </div>
           <p><a class="button secondary" href="https://fr.trustpilot.com/review/atelier-services.raboudi.workers.dev" target="_blank" rel="noopener noreferrer">Voir les avis sur Trustpilot ↗</a></p>
+          <h3>Avis publiés sur ce site</h3>
           <p id="rv-list-state" role="status">Chargement des avis publics…</p>
           <div id="rv-list" aria-label="Avis publiés"></div>
           <div id="rv-next" aria-hidden="true" hidden></div>
@@ -520,7 +528,7 @@
         <div class="eyebrow">À votre service</div>
         <div class="section-intro"><h2 id="a2d-practical-title">Infos pratiques et questions fréquentes</h2><p>Un service indépendant pour vos appareils, votre informatique et vos projets numériques.</p></div>
         <div class="a2d-info-grid">
-          <article><h3>Zone d’intervention</h3><p>Paris et Île-de-France. Interventions chez les particuliers et dans les locaux professionnels, selon le besoin et sur rendez-vous.</p></article>
+          <article><h3>Zone d’intervention</h3><p>Paris et Île-de-France. Réparation de smartphones et dépannage informatique chez les particuliers et dans les locaux professionnels, selon le besoin et sur rendez-vous.<br><a href="https://www.google.com/maps/search/?api=1&amp;query=L%27Atelier%20de%20Demain%2C%20Paris&amp;query_place_id=ChIJ9dgQ6MOKyC8RcEYsiSpCECM" target="_blank" rel="noopener noreferrer">Voir notre fiche Google Maps</a></p></article>
           <article><h3>Coordonnées professionnelles</h3><p><a href="tel:+33745560662">07 45 56 06 62</a><br><a href="mailto:contact@atelierdedemain.fr">contact@atelierdedemain.fr</a><br><a href="https://wa.me/33745560662" target="_blank" rel="noopener noreferrer">Contact WhatsApp</a></p></article>
           <article><h3>À propos de l’activité</h3><p>L’Atelier de Demain · entrepreneur individuel · SIRET 939 615 647 00012.<br><a href="https://www.atelierdedemain.fr/mentions-legales" target="_blank" rel="noopener noreferrer">Informations légales du site principal</a></p></article>
         </div>
