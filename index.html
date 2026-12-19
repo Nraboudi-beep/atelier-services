@@ -148,7 +148,28 @@
     .a2d-rating-option input:focus-visible+span,.a2d-feedback-form button:focus-visible,.a2d-faq summary:focus-visible{outline:3px solid #e86878;outline-offset:3px}
     .a2d-feedback-privacy{font-size:.8rem;line-height:1.5}
     .a2d-feedback-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-    .a2d-feedback-intro h3{margin-top:24px}
+
+    .a2d-external-reviews{grid-column:1/-1;min-width:0}
+    .a2d-external-reviews h2{margin-bottom:20px}
+    .a2d-review-platforms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+    .a2d-review-platform{display:flex;flex-direction:column;min-width:0;gap:12px;background:#fff;color:var(--ink);border:1px solid #dce4ec;border-radius:17px;padding:20px;box-shadow:0 12px 30px #0002}
+    .a2d-review-platform h3{font-size:1.35rem;letter-spacing:-.03em;padding-bottom:10px;border-bottom:1px solid #e1e8ef}
+    .a2d-review-google h3{color:#205ab2}.a2d-review-pagesjaunes h3{color:#635000}
+    .a2d-platform-content{display:grid;gap:6px;align-content:start;flex:1}
+    .a2d-platform-content p,.a2d-platform-content small{color:var(--muted);font-size:.84rem;line-height:1.4;margin:0}
+    .a2d-platform-score{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:.95rem;font-weight:650}
+    .a2d-platform-score strong{font-size:1.8rem;line-height:1.1;letter-spacing:-.04em}
+    .a2d-platform-stars{color:#946300;letter-spacing:.07em;font-size:1.1rem}
+    .a2d-platform-content .a2d-platform-status{font-size:1rem;font-weight:750;color:var(--ink)}
+    .a2d-platform-content blockquote{margin:5px 0 0;padding-left:9px;border-left:2px solid #cbd6e3;font-size:.91rem;line-height:1.45}
+    .a2d-platform-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:3px}
+    #a2d-public-reviews .a2d-platform-actions a{display:flex;justify-content:center;align-items:center;text-align:center;padding:8px 5px;min-height:42px;border-radius:8px;border:1px solid #ced9e4;color:#20384e;font-weight:700;font-size:.78rem;line-height:1.25;text-decoration:none}
+    #a2d-public-reviews .a2d-platform-actions a:last-child{background:#19344b;border-color:#19344b;color:#fff}
+    #a2d-public-reviews .a2d-platform-actions a:hover{text-decoration:underline}
+    .a2d-feedback-intro h3{margin-top:0}
+    @media(max-width:850px){.a2d-review-platforms{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.a2d-review-platform{padding:14px}.a2d-platform-actions{grid-template-columns:minmax(0,1fr)}}
+    @media(max-width:600px){.a2d-review-platforms{grid-template-columns:minmax(0,1fr);gap:10px}.a2d-review-platform{padding:16px;gap:8px}.a2d-platform-actions{grid-template-columns:1fr 1fr}.a2d-external-reviews h2{margin-bottom:14px}}
+
     .a2d-feedback-actions .button{font:inherit;font-weight:750;cursor:pointer;min-width:0;padding:12px;gap:6px}
     .a2d-feedback-wa{background:#147747;color:#fff}.a2d-feedback-wa:hover{background:#0e6038}
     .a2d-feedback-state{color:var(--ink);font-size:.86rem}.a2d-feedback-state:empty{display:none}
@@ -482,18 +503,51 @@
 
     <section id="avis" class="section a2d-feedback" aria-labelledby="a2d-feedback-title">
       <div id="a2d-public-reviews" class="wrap a2d-feedback-grid">
-        <div class="a2d-feedback-intro">
-          <div class="eyebrow">Votre opinion compte</div>
-          <h2 id="a2d-feedback-title">Les avis de notre communauté</h2>
-          <p>Vous découvrez notre site ? Évaluez sa présentation, sa navigation ou son concept, même sans avoir commandé de prestation. Vous avez bénéficié d’une intervention ? Partagez votre expérience réelle, positive ou négative.</p>
-          <p>Vous avez bénéficié de nos services ? Retrouvez les avis de nos clients sur Google ou partagez votre propre expérience.</p>
-          <div class="a2d-feedback-actions" aria-label="Avis Google">
-            <a class="button secondary" href="https://g.page/r/CXBGLIkqQhAjEAE" target="_blank" rel="noopener noreferrer">Consulter les avis Google ↗</a>
-            <a class="button primary" href="https://g.page/r/CXBGLIkqQhAjEAE/review" target="_blank" rel="noopener noreferrer">Laisser un avis Google ↗</a>
+        <div class="a2d-external-reviews">
+          <h2 id="a2d-feedback-title">Les avis de nos clients</h2>
+          <div class="a2d-review-platforms">
+            <article class="a2d-review-platform a2d-review-google">
+              <h3>Google</h3>
+              <div class="a2d-platform-content">
+                <small>Un avis individuel · 18 décembre 2026</small>
+                <div class="a2d-platform-score"><strong>5/5</strong><span class="a2d-platform-stars" aria-label="5 étoiles sur 5">★★★★★</span></div>
+                <blockquote>« son professionnalisme, sa maîtrise technique et son sérieux. »</blockquote>
+                <small>Rob ’S · Extrait d’un avis Google</small>
+                <small>Note globale disponible sur la fiche Google.</small>
+              </div>
+              <div class="a2d-platform-actions">
+                <a href="https://g.page/r/CXBGLIkqQhAjEAE" target="_blank" rel="noopener noreferrer">Tous les avis ↗</a>
+                <a href="https://g.page/r/CXBGLIkqQhAjEAE/review" target="_blank" rel="noopener noreferrer">Laisser un avis ↗</a>
+              </div>
+            </article>
+            <article class="a2d-review-platform a2d-review-trustpilot">
+              <h3>Trustpilot</h3>
+              <div class="a2d-platform-content">
+                <p class="a2d-platform-status">Avis et note sur Trustpilot</p>
+                <p>Consultez le TrustScore actualisé et les derniers témoignages sur notre profil officiel.</p>
+              </div>
+              <div class="a2d-platform-actions">
+                <a href="https://fr.trustpilot.com/review/atelier-services.raboudi.workers.dev" target="_blank" rel="noopener noreferrer">Tous les avis ↗</a>
+                <a href="https://fr.trustpilot.com/evaluate/atelier-services.raboudi.workers.dev" target="_blank" rel="noopener noreferrer">Laisser un avis ↗</a>
+              </div>
+            </article>
+            <article class="a2d-review-platform a2d-review-pagesjaunes">
+              <h3>PagesJaunes</h3>
+              <div class="a2d-platform-content">
+                <div class="a2d-platform-score"><strong>0</strong><span>avis</span></div>
+                <small>Fiche indexée le 18 décembre 2026</small>
+                <p>Aucune note disponible sur la dernière fiche consultée.</p>
+              </div>
+              <div class="a2d-platform-actions">
+                <a href="https://www.pagesjaunes.fr/pros/65719286" target="_blank" rel="noopener noreferrer">Tous les avis ↗</a>
+                <a href="https://www.pagesjaunes.fr/contribution/votre-avis/65719286?codeRubrique=26100300" target="_blank" rel="noopener noreferrer">Laisser un avis ↗</a>
+              </div>
+            </article>
           </div>
-          <p><a class="button secondary" href="https://fr.trustpilot.com/review/atelier-services.raboudi.workers.dev" target="_blank" rel="noopener noreferrer">Voir les avis sur Trustpilot ↗</a></p>
-          <p><a class="button secondary" href="https://www.pagesjaunes.fr/contribution/votre-avis/65719286?codeRubrique=26100300" target="_blank" rel="noopener noreferrer">Laisser un avis PagesJaunes ↗</a></p>
+        </div>
+        <div class="a2d-feedback-intro">
           <h3>Avis publiés sur ce site</h3>
+          <p>Les avis sur la présentation du site sont distingués des avis sur les interventions réellement effectuées.</p>
           <p id="rv-list-state" role="status">Chargement des avis publics…</p>
           <div id="rv-list" aria-label="Avis publiés"></div>
           <div id="rv-next" aria-hidden="true" hidden></div>
